@@ -141,8 +141,9 @@ dialogs need `zenity` or `kdialog`.
 
 Everything stays on your computer; the program makes no network requests. It
 only reads the chosen table, writes the export and stores language, window
-position and the inputs of earlier evaluations (names, rows, left out ROIs and
-corrections, but no measured values). The loaded table is never overwritten.
+position and the inputs of earlier evaluations (names, rows, left out ROIs,
+corrections, animal and slice, but no measured values). The loaded table is
+never overwritten.
 
 ## Contributing
 
