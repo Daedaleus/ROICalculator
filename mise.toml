@@ -11,8 +11,8 @@
 # which behave the same in both shells.
 
 [tools]
-rust = { version = "1.100", components = "clippy,rustfmt,llvm-tools" }
-"github:taiki-e/cargo-llvm-cov" = "0.9.1"
+rust = { version = "1.101", components = "clippy,rustfmt,llvm-tools" }
+"github:taiki-e/cargo-llvm-cov" = "0.9.4"
 git-cliff = "2.14.2"
 "github:EmbarkStudios/cargo-deny" = "0.22.3"
 
