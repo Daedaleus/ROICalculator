@@ -100,9 +100,14 @@ they are.
 
 ## Graph as image
 
-*Save graph as image* writes the mean signal of the evaluated ROIs with its
-standard error (SEM), or the highlighted ROI as a single example, as PNG (300 dpi
-at 180 mm width) or SVG.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="screenshot-export-dark.png">
+  <img src="screenshot-export.png" alt="Page to save the results, with a preview of the graph">
+</picture>
+
+*Save results* shows the graph as it will be saved: the mean signal of the
+evaluated ROIs with its standard error (SEM), or the chosen ROI as a single
+example. It is written as PNG (300 dpi at 180 mm width) or SVG.
 
 - **Signal:** ΔF/F₀ in percent. The image shows the whole recording as one
   continuous line, so it has a single F₀: the base of the first application.

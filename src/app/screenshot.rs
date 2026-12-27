@@ -1,36 +1,86 @@
-//! Saves an image of the interface for the README and closes the window.
+//! Saves images of the interface for the README and closes the window.
 
 use std::path::{Path, PathBuf};
 
 use eframe::egui;
 
+use super::state::Page;
+
 /// Frames to draw first, until layout and fonts are settled.
 const WARM_UP_FRAMES: u32 = 10;
 
+/// One image.
+#[derive(Debug, Clone, Copy)]
+pub struct Scene {
+    file: &'static str,
+    pub page: Page,
+    pub theme: egui::Theme,
+}
+
+const SCENES: [Scene; 4] = [
+    Scene {
+        file: "screenshot.png",
+        page: Page::Review,
+        theme: egui::Theme::Light,
+    },
+    Scene {
+        file: "screenshot-dark.png",
+        page: Page::Review,
+        theme: egui::Theme::Dark,
+    },
+    Scene {
+        file: "screenshot-export.png",
+        page: Page::Export,
+        theme: egui::Theme::Light,
+    },
+    Scene {
+        file: "screenshot-export-dark.png",
+        page: Page::Export,
+        theme: egui::Theme::Dark,
+    },
+];
+
 pub struct Screenshot {
-    path: PathBuf,
+    directory: PathBuf,
+    scene: usize,
+    /// Of the current scene.
     frame: u32,
 }
 
 impl Screenshot {
-    pub fn new(path: PathBuf) -> Self {
-        Self { path, frame: 0 }
+    pub fn new(directory: PathBuf) -> Self {
+        Self {
+            directory,
+            scene: 0,
+            frame: 0,
+        }
     }
 
-    /// Call once per frame.
-    pub fn advance(&mut self, ctx: &egui::Context) {
-        self.frame += 1;
-        if self.frame == WARM_UP_FRAMES {
-            let path = self.path.clone();
-            let close = ctx.clone();
-            ctx.request_screenshot(move |image| {
-                if let Err(error) = save_png(&image, &path) {
-                    log::error!("{}: {error}", path.display());
-                }
-                close.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
-            });
-        }
+    /// Call once per frame; `ready` if the page is complete. Returns the scene
+    /// to show from now on.
+    pub fn advance(&mut self, ctx: &egui::Context, ready: bool) -> Option<Scene> {
         ctx.request_repaint();
+        let scene = SCENES.get(self.scene)?;
+        self.frame += 1;
+        if self.frame == 1 {
+            return Some(*scene);
+        }
+        if self.frame < WARM_UP_FRAMES || !ready {
+            return None;
+        }
+        self.scene += 1;
+        self.frame = 0;
+        let path = self.directory.join(scene.file);
+        let close = (self.scene == SCENES.len()).then(|| ctx.clone());
+        ctx.request_screenshot(move |image| {
+            if let Err(error) = save_png(&image, &path) {
+                log::error!("{}: {error}", path.display());
+            }
+            if let Some(ctx) = close {
+                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
+            }
+        });
+        None
     }
 
     /// Draws even if the window is covered or the screen is locked.

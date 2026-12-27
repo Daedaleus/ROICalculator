@@ -2,8 +2,14 @@ use super::*;
 use crate::app::example;
 use crate::testutil::measurement;
 
+fn edit(state: &mut State, number: usize, change: impl FnOnce(&mut ApplicationInput)) {
+    let mut input = state.inputs()[number - 1].clone();
+    change(&mut input);
+    state.set_input(ApplicationNumber(number), input);
+}
+
 #[test]
-fn changed_inputs_discard_the_results() {
+fn results_follow_every_change() {
     let mut state = example::state();
     assert!(state.report().is_some());
     state.set_application_count(3);
@@ -19,12 +25,13 @@ fn changed_inputs_discard_the_results() {
 #[test]
 fn invalid_input_names_the_application() {
     let mut state = example::state();
-    state.inputs_mut()[1].end = "x".into();
-    state.evaluate();
+    edit(&mut state, 2, |input| input.end = "x".into());
     assert!(matches!(
-        state.failure(),
-        Some(Failure::RowRange(ApplicationNumber(2), _))
+        state.results(),
+        [Ok(_), Err(Failure::RowRange(ApplicationNumber(2), _))]
     ));
+    state.set_exporting(true);
+    assert_eq!(state.page(), Page::Review, "nothing to export yet");
     assert!(state.report().is_none());
     assert_eq!(state.valid_rows().count(), 1);
 }
@@ -34,12 +41,9 @@ fn rois_can_be_left_out_and_taken_in_again() {
     let mut state = example::state();
     let roi = RoiNumber(5);
     state.toggle_roi(roi);
-    assert!(state.report().is_none(), "results are outdated");
-    state.evaluate();
     assert!(state.report().unwrap().excluded.contains(&roi));
 
     state.toggle_roi(roi);
-    state.evaluate();
     assert!(state.report().unwrap().rois.contains(&roi));
 }
 
@@ -47,23 +51,19 @@ fn rois_can_be_left_out_and_taken_in_again() {
 fn all_rois_can_be_left_out_and_taken_in() {
     let mut state = example::state();
     state.include_all(false);
-    state.evaluate();
     assert!(matches!(
-        state.failure(),
-        Some(Failure::Evaluation(EvaluationError::NoRois))
+        state.results()[0],
+        Err(Failure::Evaluation(EvaluationError::NoRois))
     ));
     state.include_all(true);
-    state.evaluate();
     assert!(state.report().unwrap().excluded.is_empty());
 }
 
 #[test]
 fn focus_goes_round_and_keeps_the_results() {
     let mut state = example::state();
-    let focused = |state: &State| state.loaded().unwrap().focused.map(|roi| roi.0);
-    state.focus(Focus::Off);
-    assert_eq!(focused(&state), None);
-    assert!(state.focused_results().is_empty());
+    let focused = |state: &State| state.loaded().unwrap().focused.0;
+    state.focus(Focus::Roi(RoiNumber(1)));
     for (focus, expected) in [
         (Focus::Previous, 12),
         (Focus::Next, 1),
@@ -72,7 +72,7 @@ fn focus_goes_round_and_keeps_the_results() {
         (Focus::Previous, 12),
     ] {
         state.focus(focus);
-        assert_eq!(focused(&state), Some(expected));
+        assert_eq!(focused(&state), expected);
     }
     assert!(state.report().is_some());
 }
@@ -83,7 +83,7 @@ fn focused_results_need_complete_rows() {
     // Excluded, but can be looked at.
     state.focus(Focus::Roi(RoiNumber(1)));
     assert_eq!(state.focused_results().len(), 2);
-    state.inputs_mut()[0].end.clear();
+    edit(&mut state, 1, |input| input.end.clear());
     let results = state.focused_results();
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].0.number, ApplicationNumber(2));
@@ -91,9 +91,10 @@ fn focused_results_need_complete_rows() {
 
 #[test]
 fn nothing_happens_without_a_table() {
-    let mut state = State::default();
-    state.evaluate();
+    let state = State::default();
     assert!(state.report().is_none() && state.failure().is_none());
+    assert!(state.results().is_empty());
+    assert_eq!(state.page(), Page::Start);
 }
 
 #[test]
@@ -115,11 +116,35 @@ fn failed_export_keeps_the_report() {
 }
 
 #[test]
-fn reset_restores_the_start() {
+fn exported_until_something_changes() {
     let mut state = example::state();
-    state.reset();
+    let exported = |state: &mut State| {
+        state.saved();
+        let mut recent = state.recent();
+        recent.next().is_some_and(|(_, source)| source.exported)
+    };
+    assert!(!exported(&mut state));
+    state.apply(Message::Exported(Ok(vec!["results.xlsx".into()])));
+    assert!(exported(&mut state));
+    state.set_reason(RoiNumber(1), None);
+    assert!(!exported(&mut state));
+}
+
+#[test]
+fn a_preview_does_not_end_another_job() {
+    let mut state = example::state();
+    state.begin_job();
+    state.apply(Message::Previewed(Err(Failure::NoSignal)));
+    assert!(state.is_busy() && state.failure().is_none());
+}
+
+#[test]
+fn close_returns_to_the_start_and_keeps_the_applications() {
+    let mut state = example::state();
+    state.close();
     assert!(state.loaded().is_none() && state.report().is_none());
-    assert_eq!(state.inputs().len(), 1);
+    assert_eq!(state.page(), Page::Start);
+    assert_eq!(state.inputs().len(), 2);
 }
 
 fn load(state: &mut State, measurement: Measurement) {
@@ -154,13 +179,13 @@ fn evaluation_is_restored_with_its_measurement() {
 fn reset_keeps_the_evaluation_but_start_over_does_not() {
     let mut state = example::state();
     let example = state.loaded().unwrap().measurement.clone();
-    state.reset();
+    state.close();
     load(&mut state, example.clone());
     assert!(state.loaded().unwrap().restored);
 
     state.start_over();
     assert_eq!(state.inputs(), [ApplicationInput::default()]);
-    state.reset();
+    state.close();
     load(&mut state, example);
     assert!(!state.loaded().unwrap().restored);
 }
@@ -171,9 +196,7 @@ fn corrections_apply_to_the_focused_roi() {
     let first = ApplicationNumber(1);
     let automatic = state.focused_results()[0].1;
     state.correct(first, Some(Correction::NoResponse));
-    assert!(state.report().is_none(), "results are outdated");
     assert_eq!(state.focused_results()[0].1.amplitude, 0.0);
-    state.evaluate();
     assert_eq!(state.report().unwrap().corrected().count(), 1);
 
     state.correct(first, None);
@@ -209,10 +232,8 @@ fn the_limit_applies_to_results_and_survives_a_reset() {
     let mut state = example::state();
     let example = state.loaded().unwrap().measurement.clone();
     state.set_response_limit(1000.0);
-    assert!(state.report().is_none(), "results are outdated");
-    state.reset();
+    state.close();
     load(&mut state, example);
-    state.evaluate();
     let report = state.report().unwrap();
     assert_eq!(report.response_limit, 1000.0);
     assert_eq!(report.applications[0].mean_amplitude, 0.0);
@@ -244,7 +265,7 @@ fn evaluations_survive_the_storage() {
     let peak = Some(Correction::Peak(100));
     state.correct(ApplicationNumber(1), peak);
     state.correct(ApplicationNumber(2), Some(Correction::NoResponse));
-    state.inputs_mut()[0].treatment = "none".into();
+    edit(&mut state, 1, |input| input.treatment = "none".into());
     let own = ExclusionReason::Other("moved".into());
     state.set_reason(RoiNumber(1), Some(own));
     let mut storage = MemoryStorage::default();
@@ -263,6 +284,11 @@ fn evaluations_of_earlier_versions_are_read() {
     storage.0.insert("evaluations".into(), stored.into());
     let saved: SavedEvaluations = eframe::get_value(&storage, "evaluations").unwrap();
     let mut state = State::new(saved, 6.0);
+    // Unchanged entries stay as they were, also for an earlier version.
+    let mut unchanged = MemoryStorage::default();
+    eframe::set_value(&mut unchanged, "evaluations", state.saved());
+    assert_eq!(unchanged.0["evaluations"], stored);
+
     load(&mut state, measurement());
     let loaded = state.loaded().unwrap();
     assert!(loaded.restored);
@@ -270,10 +296,6 @@ fn evaluations_of_earlier_versions_are_read() {
     assert_eq!(loaded.details.labels.animal, "M1");
     assert!(loaded.details.labels.group.is_empty() && loaded.details.reasons.is_empty());
     assert_eq!(state.inputs()[0].name, "A");
-    // Unchanged entries stay as they were, also for an earlier version.
-    let mut storage = MemoryStorage::default();
-    eframe::set_value(&mut storage, "evaluations", state.saved());
-    assert_eq!(storage.0["evaluations"], stored);
 }
 
 #[test]

@@ -68,7 +68,7 @@ run = "cargo install --path . --locked"
 run_windows = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-windows.ps1"
 
 [tasks.screenshot]
-description = "Save the screenshot for the README (docs/screenshot.png)"
+description = "Save the images of the interface for the documentation (docs/*.png)"
 run = "cargo run --locked -- --screenshot"
 
 [tasks.changelog]

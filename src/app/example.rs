@@ -2,7 +2,10 @@
 
 use super::state::{Focus, State};
 use super::worker::Message;
-use crate::evaluation::{ExclusionReason, FIRST_ROW, Measurement, Roi, RoiNumber, TimeAxis};
+use crate::evaluation::{
+    ApplicationNumber, ExclusionReason, FIRST_ROW, Labels, Measurement, Roi, RoiNumber, TimeAxis,
+};
+use crate::saved::ApplicationInput;
 
 const ROWS: usize = 400;
 const ROIS: usize = 12;
@@ -15,20 +18,24 @@ pub fn state() -> State {
     let file = "experiment.xls".into();
     state.apply(Message::Loaded(Ok((file, measurement()))));
     state.set_application_count(APPLICATIONS.len());
-    for (input, (name, start, end)) in state.inputs_mut().iter_mut().zip(APPLICATIONS) {
-        input.name = name.to_owned();
-        input.start = start.to_string();
-        input.end = end.to_string();
+    for (number, (name, start, end)) in (1..).zip(APPLICATIONS) {
+        let input = ApplicationInput {
+            name: name.to_owned(),
+            start: start.to_string(),
+            end: end.to_string(),
+            ..ApplicationInput::default()
+        };
+        state.set_input(ApplicationNumber(number), input);
     }
-    if let Some(labels) = state.labels_mut() {
-        labels.animal = "M1".to_owned();
-        labels.slice = "2".to_owned();
-        labels.group = "Control".to_owned();
-    }
+    state.set_labels(Labels {
+        animal: "M1".to_owned(),
+        slice: "2".to_owned(),
+        group: "Control".to_owned(),
+        ..Labels::default()
+    });
     state.toggle_roi(RoiNumber(1));
     state.set_reason(RoiNumber(1), Some(ExclusionReason::AmbiguousPeak));
     state.focus(Focus::Roi(RoiNumber(9)));
-    state.evaluate();
     state
 }
 

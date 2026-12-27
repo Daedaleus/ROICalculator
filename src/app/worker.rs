@@ -9,7 +9,7 @@ use eframe::egui;
 
 use super::state::Failure;
 use crate::evaluation::{Details, Measurement, Report, Trace};
-use crate::figure::{self, Style};
+use crate::figure::{self, Preview, Style};
 use crate::workbook;
 
 /// Evaluation of one measurement and where to save it.
@@ -31,12 +31,19 @@ pub enum Job {
         style: Style,
         output: PathBuf,
     },
+    /// Draws the image without saving it.
+    Preview {
+        trace: Trace,
+        style: Style,
+    },
 }
 
 pub enum Message {
     Loaded(Result<(PathBuf, Measurement), Failure>),
     /// All saved files.
     Exported(Result<Vec<PathBuf>, Failure>),
+    FigureSaved(Result<PathBuf, Failure>),
+    Previewed(Result<Preview, Failure>),
 }
 
 pub struct Worker {
@@ -114,7 +121,10 @@ fn run(job: Job) -> Message {
             output,
         } => {
             let written = figure::save(&trace, style, &output);
-            Message::Exported(written.map(|()| vec![output]).map_err(Failure::Figure))
+            Message::FigureSaved(written.map(|()| output).map_err(Failure::Figure))
+        }
+        Job::Preview { trace, style } => {
+            Message::Previewed(figure::preview(&trace, style).map_err(Failure::Figure))
         }
     }
 }

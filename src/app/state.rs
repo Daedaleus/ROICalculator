@@ -3,15 +3,15 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use super::chart::Chart;
+use super::chart::{Chart, Sparkline};
 use super::worker::Message;
 use crate::evaluation::{
-    Application, ApplicationNumber, Correction, Corrections, Details, EvaluationError,
-    ExclusionReason, Labels, Measurement, Report, Roi, RoiNumber, RoiResult, RowRange,
-    RowRangeError, evaluate,
+    Application, ApplicationNumber, ApplicationReport, Correction, Corrections, Details,
+    EvaluationError, ExclusionReason, Labels, Measurement, Report, Roi, RoiNumber, RoiResult,
+    RowRange, RowRangeError, evaluate,
 };
 use crate::figure::FigureError;
-use crate::saved::{ApplicationInput, SavedEvaluation, SavedEvaluations};
+use crate::saved::{ApplicationInput, SavedEvaluation, SavedEvaluations, Source};
 use crate::settings::Settings;
 use crate::workbook::{ReadError, WriteError};
 use crate::{present, tr};
@@ -61,7 +61,6 @@ impl Failure {
 /// Choice of the ROI that stands out in the chart.
 #[derive(Debug, Clone, Copy)]
 pub enum Focus {
-    Off,
     Roi(RoiNumber),
     Previous,
     Next,
@@ -77,9 +76,13 @@ pub struct Loaded {
     /// The inputs come from an earlier evaluation.
     pub restored: bool,
     /// ROI that stands out in the chart; may be an excluded one.
-    pub focused: Option<RoiNumber>,
+    pub focused: RoiNumber,
     /// Prepared lines, renewed when the selection changes.
     pub chart: Chart,
+    /// One per ROI, for the list.
+    pub sparklines: Vec<Sparkline>,
+    /// See [`Source::exported`].
+    exported: bool,
 }
 
 impl Loaded {
@@ -87,9 +90,10 @@ impl Loaded {
         let restored = saved.is_some();
         let saved = saved.unwrap_or_default();
         let chart = Chart::new(&measurement, &saved.excluded);
+        // A table without ROIs is not loaded.
+        let focused = measurement.rois.first().map_or(RoiNumber(1), |r| r.number);
         Self {
             file,
-            measurement,
             excluded: saved.excluded,
             corrections: saved.corrections,
             details: Details {
@@ -97,41 +101,48 @@ impl Loaded {
                 reasons: saved.exclusion_reasons,
             },
             restored,
-            focused: None,
+            focused,
             chart,
+            sparklines: measurement.rois.iter().map(Sparkline::new).collect(),
+            exported: saved.source.is_some_and(|source| source.exported),
+            measurement,
         }
     }
 
     pub fn focused_roi(&self) -> Option<&Roi> {
-        let number = self.focused?;
-        self.measurement.rois.iter().find(|r| r.number == number)
+        let mut rois = self.measurement.rois.iter();
+        rois.find(|r| r.number == self.focused)
     }
 
     /// Previous and next go round, starting at the last or first ROI.
     fn focus(&mut self, focus: Focus) {
         let rois = &self.measurement.rois;
-        let current = rois.iter().position(|r| Some(r.number) == self.focused);
+        let current = rois.iter().position(|r| r.number == self.focused);
         let last = rois.len() - 1;
         let index = match focus {
-            Focus::Off => {
-                self.focused = None;
-                return;
-            }
             Focus::Roi(number) => {
-                self.focused = Some(number);
+                self.focused = number;
                 return;
             }
             Focus::Previous => current.map_or(last, |i| i.checked_sub(1).unwrap_or(last)),
             Focus::Next => current.map_or(0, |i| if i == last { 0 } else { i + 1 }),
         };
-        self.focused = Some(rois[index].number);
+        self.focused = rois[index].number;
     }
 }
 
 pub struct State {
     loaded: Option<Loaded>,
     inputs: Vec<ApplicationInput>,
+    /// One per application, always up to date with the inputs. Empty without a
+    /// table.
+    results: Vec<Result<ApplicationReport, Failure>>,
+    /// All of them, if every application could be evaluated.
     report: Option<Report>,
+    /// The page to save results is open.
+    exporting: bool,
+    /// What the chart shows beside the focused ROI.
+    pub visible: Visible,
     /// Files of the last export.
     exported: Vec<PathBuf>,
     failure: Option<Failure>,
@@ -141,6 +152,20 @@ pub struct State {
     placing: Option<ApplicationNumber>,
     /// See [`Report::response_limit`]; kept in the settings.
     response_limit: f64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Visible {
+    pub others: bool,
+    pub mean: bool,
+}
+
+/// Page of the interface.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Page {
+    Start,
+    Review,
+    Export,
 }
 
 impl Default for State {
@@ -158,7 +183,13 @@ impl State {
         Self {
             loaded: None,
             inputs: vec![ApplicationInput::default()],
+            results: Vec::new(),
             report: None,
+            exporting: false,
+            visible: Visible {
+                others: true,
+                mean: true,
+            },
             exported: Vec::new(),
             failure: None,
             busy: false,
@@ -172,18 +203,43 @@ impl State {
         self.loaded.as_ref()
     }
 
-    pub fn labels_mut(&mut self) -> Option<&mut Labels> {
-        self.loaded
-            .as_mut()
-            .map(|loaded| &mut loaded.details.labels)
+    pub fn page(&self) -> Page {
+        match self.loaded {
+            None => Page::Start,
+            Some(_) if self.exporting => Page::Export,
+            Some(_) => Page::Review,
+        }
+    }
+
+    /// Opens or leaves the page to save results.
+    pub fn set_exporting(&mut self, exporting: bool) {
+        self.exporting = exporting && self.report.is_some();
+        self.placing = None;
+        self.exported.clear();
+        self.failure = None;
+    }
+
+    pub fn set_labels(&mut self, labels: Labels) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.details.labels = labels;
+            loaded.exported = false;
+        }
     }
 
     pub fn inputs(&self) -> &[ApplicationInput] {
         &self.inputs
     }
 
-    pub fn inputs_mut(&mut self) -> &mut [ApplicationInput] {
-        &mut self.inputs
+    pub fn set_input(&mut self, application: ApplicationNumber, input: ApplicationInput) {
+        if let Some(current) = self.inputs.get_mut(application.0 - 1) {
+            *current = input;
+        }
+        self.changed();
+    }
+
+    /// Result of every application, or why there is none.
+    pub fn results(&self) -> &[Result<ApplicationReport, Failure>] {
+        &self.results
     }
 
     pub fn report(&self) -> Option<&Report> {
@@ -203,10 +259,14 @@ impl State {
     }
 
     /// Closes the table; its evaluation can be continued after loading it
-    /// again.
-    pub fn reset(&mut self) {
+    /// again. The applications stay for the next table, see [`Self::apply`].
+    pub fn close(&mut self) {
         self.remember();
+        let inputs = std::mem::take(&mut self.inputs);
+        let visible = self.visible;
         *self = Self::new(std::mem::take(&mut self.saved), self.response_limit);
+        self.inputs = inputs;
+        self.visible = visible;
     }
 
     /// All evaluations including the current one.
@@ -215,9 +275,13 @@ impl State {
         &self.saved
     }
 
+    pub fn recent(&self) -> impl Iterator<Item = (&SavedEvaluation, &Source)> {
+        self.saved.recent()
+    }
+
     pub fn set_response_limit(&mut self, limit: f64) {
         self.response_limit = limit;
-        self.discard_results();
+        self.changed();
     }
 
     fn remember(&mut self) {
@@ -228,6 +292,11 @@ impl State {
                 corrections: loaded.corrections.clone(),
                 labels: loaded.details.labels.clone(),
                 exclusion_reasons: loaded.details.reasons.clone(),
+                source: Some(Source {
+                    file: loaded.file.clone(),
+                    rois: loaded.measurement.rois.len(),
+                    exported: loaded.exported,
+                }),
             };
             self.saved
                 .store(loaded.measurement.fingerprint(), evaluation);
@@ -252,7 +321,7 @@ impl State {
         if let Some(loaded) = &mut self.loaded {
             loaded.corrections.truncate(ApplicationNumber(count));
         }
-        self.discard_results();
+        self.changed();
     }
 
     /// Leaves a ROI out or takes it in again.
@@ -265,7 +334,7 @@ impl State {
             }
             loaded.chart = Chart::new(&loaded.measurement, &loaded.excluded);
         }
-        self.discard_results();
+        self.changed();
     }
 
     /// Takes all ROIs in or leaves all out.
@@ -281,7 +350,7 @@ impl State {
             };
             loaded.chart = Chart::new(&loaded.measurement, &loaded.excluded);
         }
-        self.discard_results();
+        self.changed();
     }
 
     /// States why a ROI was left out. Results stay: they do not depend on it.
@@ -292,18 +361,18 @@ impl State {
                 Some(reason) => reasons.insert(roi, reason),
                 None => reasons.remove(&roi),
             };
+            loaded.exported = false;
         }
     }
 
     /// Corrects the peak of the focused ROI; `None` returns to the automatic
     /// one.
     pub fn correct(&mut self, application: ApplicationNumber, correction: Option<Correction>) {
-        if let Some(loaded) = &mut self.loaded
-            && let Some(roi) = loaded.focused
-        {
+        if let Some(loaded) = &mut self.loaded {
+            let roi = loaded.focused;
             loaded.corrections.set(application, roi, correction);
         }
-        self.discard_results();
+        self.changed();
     }
 
     pub fn set_rows(&mut self, application: ApplicationNumber, rows: RowRange) {
@@ -311,7 +380,7 @@ impl State {
             input.start = rows.start().to_string();
             input.end = rows.end().to_string();
         }
-        self.discard_results();
+        self.changed();
     }
 
     /// The next click or drag in the chart sets the rows of the application;
@@ -358,22 +427,12 @@ impl State {
             .collect()
     }
 
-    /// Results no longer match changed inputs.
-    pub fn discard_results(&mut self) {
-        self.report = None;
-        self.exported.clear();
-        self.failure = None;
-    }
-
-    fn applications(&self) -> Result<Vec<Application>, Failure> {
-        self.inputs
-            .iter()
-            .zip(1..)
-            .map(|(input, number)| {
-                let number = ApplicationNumber(number);
-                application(input, number).map_err(|error| Failure::RowRange(number, error))
-            })
-            .collect()
+    /// Call after every change of the inputs.
+    fn changed(&mut self) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.exported = false;
+        }
+        self.evaluate();
     }
 
     /// Ranges that are already complete, to mark them in the chart.
@@ -384,26 +443,42 @@ impl State {
         })
     }
 
-    /// Fast enough for the interface thread: a few sums per ROI.
-    pub fn evaluate(&mut self) {
-        self.discard_results();
+    /// Fast enough for the interface thread: a few sums per ROI. Every
+    /// application on its own, so that an incomplete one does not hide the
+    /// others.
+    fn evaluate(&mut self) {
+        self.exported.clear();
+        self.failure = None;
+        self.report = None;
+        self.results.clear();
         let Some(loaded) = &self.loaded else {
             return;
         };
-        let report = self.applications().and_then(|applications| {
-            evaluate(
-                &loaded.measurement,
-                &loaded.excluded,
-                &loaded.corrections,
-                self.response_limit,
-                &applications,
-            )
-            .map_err(Failure::Evaluation)
-        });
-        match report {
-            Ok(report) => self.report = Some(report),
-            Err(failure) => self.fail(failure),
+        let mut all: Option<Report> = None;
+        for (input, number) in self.inputs.iter().zip(1..) {
+            let number = ApplicationNumber(number);
+            let result = application(input, number)
+                .map_err(|error| Failure::RowRange(number, error))
+                .and_then(|application| {
+                    evaluate(
+                        &loaded.measurement,
+                        &loaded.excluded,
+                        &loaded.corrections,
+                        self.response_limit,
+                        &[application],
+                    )
+                    .map_err(Failure::Evaluation)
+                });
+            self.results.push(result.map(|mut report| {
+                let result = report.applications[0].clone();
+                match &mut all {
+                    Some(all) => all.applications.append(&mut report.applications),
+                    None => all = Some(report),
+                }
+                result
+            }));
         }
+        self.report = all.filter(|report| report.applications.len() == self.inputs.len());
     }
 
     pub fn begin_job(&mut self) {
@@ -421,12 +496,13 @@ impl State {
 
     /// Takes over the result of a finished job.
     pub fn apply(&mut self, message: Message) {
-        self.busy = false;
+        // A preview is drawn beside the jobs to wait for.
+        self.busy = self.busy && matches!(message, Message::Previewed(_));
         match message {
             Message::Loaded(Ok((file, measurement))) => {
-                self.discard_results();
                 self.remember();
                 self.placing = None;
+                self.exporting = false;
                 let saved = self.saved.get(measurement.fingerprint()).cloned();
                 // Without saved ones the inputs stay: measurements in a row
                 // often have the same applications.
@@ -434,9 +510,19 @@ impl State {
                     self.inputs = saved.applications.clone();
                 }
                 self.loaded = Some(Loaded::new(file, measurement, saved));
+                self.evaluate();
             }
-            Message::Exported(Ok(files)) => self.exported = files,
-            Message::Loaded(Err(failure)) | Message::Exported(Err(failure)) => self.fail(failure),
+            Message::Exported(Ok(files)) => {
+                self.exported = files;
+                if let Some(loaded) = &mut self.loaded {
+                    loaded.exported = true;
+                }
+            }
+            Message::FigureSaved(Ok(file)) => self.exported = vec![file],
+            Message::Loaded(Err(failure))
+            | Message::Exported(Err(failure))
+            | Message::FigureSaved(Err(failure)) => self.fail(failure),
+            Message::Previewed(_) => {}
         }
     }
 }

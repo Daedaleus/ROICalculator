@@ -51,10 +51,10 @@ fn loads_and_exports_in_the_background() {
         style: crate::settings::FigureSettings::default().style(),
         output: output.clone(),
     });
-    let Message::Exported(Ok(saved)) = worker.messages.recv_timeout(TIMEOUT).unwrap() else {
+    let Message::FigureSaved(Ok(saved)) = worker.messages.recv_timeout(TIMEOUT).unwrap() else {
         panic!("image expected");
     };
-    assert_eq!(saved, std::slice::from_ref(&output));
+    assert_eq!(saved, output);
     assert!(output.exists());
     assert!(!worker.is_stopped());
 }

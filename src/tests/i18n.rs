@@ -27,8 +27,8 @@ fn texts_in_both_languages() {
     // disturbing other tests.
     set(Locale::German);
     assert_eq!(current(), Locale::German);
-    assert_eq!(tr!("input.evaluate"), "Auswerten");
-    assert_eq!(rust_i18n::t!("input.evaluate", locale = "en"), "Evaluate");
+    assert_eq!(tr!("input.leave_out"), "Auslassen");
+    assert_eq!(rust_i18n::t!("input.leave_out", locale = "en"), "Leave out");
     assert_eq!(
         tr!("results.summary", rois = 3, excluded = 1, corrected = 2),
         "Ausgewertete ROIs: 3, ausgelassen: 1, von Hand korrigierte Peaks: 2",

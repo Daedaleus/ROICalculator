@@ -35,7 +35,7 @@ point inwards: `app` > `workbook` > `evaluation`.
 | `figure/` | Image of the mean signal or one ROI: `svg` draws it, `scale_bar` finds its place, PNG is rendered from the same drawing |
 | `present` | Display texts for results and errors |
 | `settings`, `saved`, `i18n` | Stored settings and evaluations (both versioned), languages and `tr!` |
-| `app/` | Interface after Atomic Design: `theme` (tokens), `atoms`, `molecules`, `organisms`; `chart` (signal over time), `state`, `worker` (background thread), `example` (generated data), `screenshot`. egui only here |
+| `app/` | Interface after Atomic Design: `theme` (tokens, light and dark), `atoms`, `molecules`, `organisms`, `pages`; `preview` (image before saving), `chart` (signal over time), `state`, `worker` (background thread), `example` (generated data), `screenshot`. egui only here |
 | `testutil` | Generated tables and values for tests |
 
 Errors are enums with `thiserror`, technical and English; `present` translates

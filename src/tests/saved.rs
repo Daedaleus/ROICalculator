@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use super::*;
 use crate::evaluation::{ApplicationNumber, Correction, ExclusionReason, Measurement};
 use crate::testutil::{measurement, roi, times};
@@ -20,6 +22,7 @@ fn evaluation(name: &str) -> SavedEvaluation {
         corrections,
         labels: Labels::default(),
         exclusion_reasons: ExclusionReasons::new(),
+        source: None,
     }
 }
 
@@ -104,4 +107,40 @@ fn the_oldest_evaluations_are_dropped() {
     assert_eq!(saved.entries.len(), MAX_ENTRIES);
     assert_eq!(saved.get(fingerprint(0.0)), None);
     assert!(saved.get(fingerprint(1.0)).is_some());
+}
+
+#[test]
+fn the_last_used_files_come_first() {
+    let mut saved = SavedEvaluations::default();
+    for (number, file) in [(1.0, Some("a.xls")), (2.0, None), (3.0, Some("b.xls"))] {
+        let source = file.map(|file| Source {
+            file: file.into(),
+            rois: 3,
+            exported: true,
+        });
+        let evaluation = SavedEvaluation {
+            source,
+            ..evaluation("A")
+        };
+        saved.store(fingerprint(number), evaluation);
+    }
+    let text = serde_json::to_string(&saved).unwrap();
+    let saved: SavedEvaluations = serde_json::from_str(&text).unwrap();
+    let files: Vec<_> = saved.recent().map(|(_, source)| &source.file).collect();
+    assert_eq!(files, [Path::new("b.xls"), Path::new("a.xls")]);
+}
+
+#[test]
+fn a_file_alone_is_not_an_evaluation() {
+    let opened = SavedEvaluation {
+        source: Some(Source {
+            file: "a.xls".into(),
+            rois: 3,
+            exported: false,
+        }),
+        ..SavedEvaluation::default()
+    };
+    let mut saved = SavedEvaluations::default();
+    saved.store(fingerprint(1.0), opened);
+    assert_eq!(saved.recent().count(), 0);
 }

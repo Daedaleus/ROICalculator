@@ -1,167 +1,89 @@
-//! Sections of the page. They report what the user wants as [`Action`].
+//! Sections of the pages. They report what the user wants as [`Action`].
 
-use eframe::egui::{Button, Grid, Slider, Ui};
+use std::path::PathBuf;
 
-use super::chart::{ChartEvent, Focused};
-use super::molecules::{ApplicationChange, FigureChange, RoiChange};
-use super::state::{Focus, Loaded, MAX_APPLICATIONS, State};
-use super::{atoms, molecules};
-use crate::evaluation::{ApplicationNumber, Correction, ExclusionReason, RoiNumber, RowRange};
+use eframe::egui::containers::menu::MenuButton;
+use eframe::egui::{Button, OpenUrl, RichText, ScrollArea, Ui};
+
+use super::chart::{ChartEvent, Focused, View};
+use super::molecules::{ApplicationChange, RoiRow, RoiRowEvent};
+use super::preview::Preview;
+use super::state::{Focus, Loaded, MAX_APPLICATIONS, State, Visible};
+use super::{atoms, molecules, theme};
+use crate::evaluation::{
+    ApplicationNumber, Correction, ExclusionReason, Labels, RoiNumber, RowRange,
+};
 use crate::i18n::Language;
-use crate::settings::FigureSettings;
+use crate::saved::{ApplicationInput, SavedEvaluation, Source};
+use crate::settings::{Appearance, FigureSettings, Settings};
 use crate::{present, tr};
 
 const GITHUB_LABEL: &str = "GitHub";
 
 pub enum Action {
     SetLanguage(Language),
+    SetAppearance(Appearance),
     SetResponseLimit(f64),
-    LoadFile,
-    Reset,
-    ChangeRois(RoiChange),
+    /// Asks for the file.
+    ChooseFile,
+    Open(PathBuf),
+    /// Back to the start.
+    Close,
+    SetExporting(bool),
+    SetLabels(Labels),
+    ToggleRoi(RoiNumber),
+    /// Take all ROIs in (`true`) or leave all out.
+    IncludeAll(bool),
     /// Why a ROI was left out.
     SetReason(RoiNumber, Option<ExclusionReason>),
     Focus(Focus),
+    Show(Visible),
     /// Of the focused ROI; `None` returns to the automatic peak.
     Correct(ApplicationNumber, Option<Correction>),
+    SetInput(ApplicationNumber, ApplicationInput),
+    SetApplicationCount(usize),
     SetRows(ApplicationNumber, RowRange),
     /// Set the rows in the chart next, or cancel this.
     ChoosePlacing(ApplicationNumber),
     /// `None` keeps the rows set while dragging.
     FinishPlacing(Option<RowRange>),
     StartOver,
-    Evaluate,
     Export,
     /// Add the results to an earlier file.
     Append,
     SetFigure(FigureSettings),
-    /// Save an image of one ROI, or of the mean.
-    SaveFigure(Option<RoiNumber>),
+    /// Image of the focused ROI (`true`) or of the mean.
+    ShowSingle(bool),
+    /// Save the image in the format with this file extension.
+    SaveFigure(&'static str),
 }
 
-/// Link to the project and choice of the language.
-pub fn header(ui: &mut Ui, language: Language) -> Option<Action> {
-    let choice = ui
-        .horizontal(|ui| {
-            ui.hyperlink_to(GITHUB_LABEL, env!("CARGO_PKG_REPOSITORY"));
-            molecules::language_choice(ui, language)
-        })
-        .inner;
-    atoms::section_separator(ui);
-    choice.map(Action::SetLanguage)
+/// Language, colours and the link to the project.
+pub fn settings(ui: &mut Ui, settings: &Settings) -> Option<Action> {
+    let language = molecules::language_choice(ui, settings.language).map(Action::SetLanguage);
+    let appearance =
+        molecules::appearance_choice(ui, settings.appearance).map(Action::SetAppearance);
+    language.or(appearance)
 }
 
-/// File, ROIs and applications.
-pub fn form(ui: &mut Ui, state: &mut State, response_limit: f64) -> Option<Action> {
-    let mut action = None;
-    match state.loaded() {
-        Some(loaded) => ui.label(loaded.file.display().to_string()),
-        None => ui.label(tr!("file.none")),
-    };
-    ui.horizontal(|ui| {
-        if ui.button(tr!("file.load")).clicked() {
-            action = Some(Action::LoadFile);
-        }
-        if ui.button(tr!("input.reset")).clicked() {
-            action = Some(Action::Reset);
-        }
-    });
-    if let Some(labels) = state.labels_mut() {
-        molecules::labels(ui, labels);
-    }
-    if let Some(loaded) = state.loaded() {
-        if loaded.restored {
-            ui.horizontal(|ui| {
-                ui.label(tr!("saved.restored"));
-                if ui.small_button(tr!("saved.discard")).clicked() {
-                    action = Some(Action::StartOver);
-                }
-            });
-        }
-        atoms::section_separator(ui);
-        action = signal(ui, state, loaded).or(action);
-    }
-    atoms::section_separator(ui);
-
-    let mut count = state.inputs().len();
-    let slider = Slider::new(&mut count, 1..=MAX_APPLICATIONS).text(tr!("input.application_count"));
-    if ui.add(slider).changed() {
-        state.set_application_count(count);
-    }
-    let has_chart = state.loaded().is_some();
-    let current = state.placing();
-    let mut edited = false;
-    Grid::new("applications").show(ui, |ui| {
-        for (input, number) in state.inputs_mut().iter_mut().zip(1..) {
-            let number = ApplicationNumber(number);
-            let placing = has_chart.then_some(current == Some(number));
-            match molecules::application(ui, number, input, placing) {
-                Some(ApplicationChange::Edited) => edited = true,
-                Some(ApplicationChange::Place) => action = Some(Action::ChoosePlacing(number)),
-                None => {}
-            }
-        }
-    });
-    if edited {
-        state.discard_results();
-    }
-    atoms::section_separator(ui);
-
-    if let Some(limit) = molecules::response_limit(ui, response_limit) {
-        action = Some(Action::SetResponseLimit(limit));
-    }
-    let evaluate = Button::new(tr!("input.evaluate"));
-    if ui.add_enabled(state.loaded().is_some(), evaluate).clicked() {
-        action = Some(Action::Evaluate);
+/// The same as [`settings`] behind a button, on the dark header.
+pub fn settings_menu(ui: &mut Ui, current: &Settings) -> Option<Action> {
+    let colors = theme::palette(ui);
+    let title = RichText::new(tr!("settings.title")).color(colors.header_text);
+    let button = Button::new(title).fill(colors.header_field);
+    let (_, content) = MenuButton::from_button(button).ui(ui, |ui| settings(ui, current));
+    let action = content.and_then(|content| content.inner);
+    let link = RichText::new(GITHUB_LABEL).color(colors.header_text);
+    let link = ui.add(Button::new(link).fill(colors.header_field));
+    if link.on_hover_text(tr!("app.project")).clicked() {
+        let page = OpenUrl::new_tab(env!("CARGO_PKG_REPOSITORY"));
+        ui.ctx().open_url(page);
     }
     action
 }
 
-/// Choice of the ROIs and their signal over time.
-fn signal(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
-    let change = molecules::roi_choice(ui, loaded).map(Action::ChangeRois);
-    let reason = molecules::exclusion_reasons(ui, loaded)
-        .map(|(roi, reason)| Action::SetReason(roi, reason));
-    let focus = molecules::focus_choice(ui, loaded).map(Action::Focus);
-    let results = state.focused_results();
-    let focused = loaded.focused_roi().map(|roi| Focused {
-        roi,
-        results: results.iter().map(|(_, result)| result).collect(),
-    });
-    let applications: Vec<_> = state.valid_rows().collect();
-    let last_row = loaded.measurement.last_row();
-    let chart = loaded
-        .chart
-        .show(
-            ui,
-            &applications,
-            last_row,
-            focused.as_ref(),
-            state.placing(),
-        )
-        .map(|event| match event {
-            ChartEvent::Rows(application, rows) => Action::SetRows(application, rows),
-            ChartEvent::Placed(rows) => Action::FinishPlacing(Some(rows)),
-            ChartEvent::PlacingEnded => Action::FinishPlacing(None),
-            ChartEvent::Peak(application, row) => {
-                Action::Correct(application, Some(Correction::Peak(row)))
-            }
-        });
-    let mut correction = None;
-    for (application, result) in &results {
-        if let Some(new) = molecules::roi_result(ui, application, result) {
-            correction = Some(Action::Correct(application.number, new));
-        }
-    }
-    match state.placing() {
-        Some(application) => ui.strong(tr!("chart.placing", application = application.0)),
-        None => ui.small(tr!("chart.help")),
-    };
-    change.or(reason).or(focus).or(chart).or(correction)
-}
-
-/// Progress, error or results of the last job.
-pub fn results(ui: &mut Ui, state: &State, figure: FigureSettings) -> Option<Action> {
+/// Progress or error of the last job.
+pub fn job_status(ui: &mut Ui, state: &State) {
     if state.is_busy() {
         ui.horizontal(|ui| {
             ui.spinner();
@@ -171,35 +93,334 @@ pub fn results(ui: &mut Ui, state: &State, figure: FigureSettings) -> Option<Act
     if let Some(failure) = state.failure() {
         atoms::error_text(ui, failure.user_text());
     }
-    let report = state.report()?;
-    ui.label(present::summary(report));
-    for application in &report.applications {
-        ui.label(present::application_result(application));
+}
+
+/// Evaluations of earlier measurements.
+pub fn recent(ui: &mut Ui, state: &State) -> Option<Action> {
+    let mut action = None;
+    for (evaluation, source) in state.recent() {
+        if recent_row(ui, evaluation, source) {
+            action = Some(Action::Open(source.file.clone()));
+        }
     }
-    let action = ui
-        .horizontal(|ui| {
-            let export = ui
-                .button(tr!("results.export"))
-                .on_hover_text(tr!("results.export_help"))
-                .clicked();
-            let append = ui
-                .button(tr!("results.append"))
-                .on_hover_text(tr!("results.append_help"))
-                .clicked();
-            if append {
-                Some(Action::Append)
-            } else {
-                export.then_some(Action::Export)
-            }
-        })
-        .inner;
-    let focused = state.loaded().and_then(|loaded| loaded.focused);
-    let figure = molecules::figure(ui, figure, focused).map(|change| match change {
-        FigureChange::Settings(settings) => Action::SetFigure(settings),
-        FigureChange::Save(roi) => Action::SaveFigure(roi),
+    action
+}
+
+fn recent_row(ui: &mut Ui, evaluation: &SavedEvaluation, source: &Source) -> bool {
+    let colors = theme::palette(ui);
+    let name = source.file.file_name().unwrap_or_default();
+    let used = source.rois.saturating_sub(evaluation.excluded.len());
+    let (state, color) = if source.exported {
+        (tr!("saved.exported"), colors.accent)
+    } else {
+        (tr!("saved.not_exported"), colors.focused_text)
+    };
+    let mut details = present::labels(&evaluation.labels);
+    if !details.is_empty() {
+        details.push_str(" · ");
+    }
+    details.push_str(&tr!("saved.rois", used = used, all = source.rois));
+    let font = eframe::egui::TextStyle::Body.resolve(ui.style());
+    let mut text = eframe::egui::text::LayoutJob::default();
+    let mut add = |content: &str, font: eframe::egui::FontId, color| {
+        let format = eframe::egui::TextFormat::simple(font, color);
+        text.append(content, 0.0, format);
+    };
+    let strong = eframe::egui::FontId::new(theme::BODY_SIZE, theme::strong_family());
+    add(&name.to_string_lossy(), strong, colors.text);
+    add(&format!("\n{details} · "), font.clone(), colors.weak_text);
+    add(&state, font, color);
+    let button = Button::new(text)
+        .wrap()
+        .frame_when_inactive(false)
+        .min_size([ui.available_width(), 0.0].into());
+    ui.add(button)
+        .on_hover_text(source.file.display().to_string())
+        .clicked()
+}
+
+/// All ROIs with their signal and result, to choose from.
+pub fn roi_list(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
+    let mut action = None;
+    let all = loaded.measurement.rois.len();
+    let used = all - loaded.excluded.len();
+    ui.label(theme::strong_body(tr!(
+        "input.rois",
+        used = used,
+        all = all
+    )));
+    ui.horizontal(|ui| {
+        if ui.button(tr!("input.all_rois")).clicked() {
+            action = Some(Action::IncludeAll(true));
+        }
+        if ui.button(tr!("input.no_rois")).clicked() {
+            action = Some(Action::IncludeAll(false));
+        }
     });
-    for file in state.exported() {
-        ui.label(tr!("results.exported", file = file.display()));
+    let included = loaded.measurement.included(&loaded.excluded);
+    let included: Vec<RoiNumber> = included.map(|roi| roi.number).collect();
+    ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 1.0;
+        for (roi, sparkline) in loaded.measurement.rois.iter().zip(&loaded.sparklines) {
+            let row = RoiRow {
+                number: roi.number,
+                included: !loaded.excluded.contains(&roi.number),
+                focused: loaded.focused == roi.number,
+                sparkline,
+                note: present::roi_note(roi.number, state.results().iter().flatten(), &included),
+            };
+            match molecules::roi_row(ui, &row) {
+                Some(RoiRowEvent::Toggle) => action = Some(Action::ToggleRoi(roi.number)),
+                Some(RoiRowEvent::Focus) => {
+                    action = Some(Action::Focus(Focus::Roi(roi.number)));
+                }
+                None => {}
+            }
+        }
+    });
+    action
+}
+
+/// Name of the focused ROI, steps to the next one, and whether it is used.
+pub fn roi_header(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
+    let mut action = None;
+    let roi = loaded.focused;
+    ui.horizontal_wrapped(|ui| {
+        let name = tr!("chart.roi", roi = roi.0);
+        ui.label(theme::strong(name, theme::TITLE_SIZE));
+        let steps = [
+            ("←", tr!("chart.previous"), Focus::Previous),
+            ("→", tr!("chart.next"), Focus::Next),
+        ];
+        for (text, help, focus) in steps {
+            if ui.button(text).on_hover_text(help).clicked() {
+                action = Some(Action::Focus(focus));
+            }
+        }
+        if loaded.excluded.contains(&roi) {
+            let current = loaded.details.reasons.get(&roi);
+            if let Some(reason) = molecules::exclusion_reason(ui, roi, current) {
+                action = Some(Action::SetReason(roi, reason));
+            }
+            let button = atoms::primary_button(ui, tr!("input.use_again"));
+            if ui.add(button).clicked() {
+                action = Some(Action::ToggleRoi(roi));
+            }
+        } else if ui.button(tr!("input.leave_out")).clicked() {
+            action = Some(Action::ToggleRoi(roi));
+        }
+        ui.add_space(theme::SECTION_SPACING);
+        let mut visible = state.visible;
+        ui.checkbox(&mut visible.others, tr!("chart.others"));
+        ui.checkbox(&mut visible.mean, tr!("chart.mean"));
+        if visible != state.visible {
+            action = Some(Action::Show(visible));
+        }
+    });
+    action
+}
+
+/// Signal over time.
+pub fn signal(ui: &mut Ui, state: &State, loaded: &Loaded, height: f32) -> Option<Action> {
+    let results = state.focused_results();
+    let focused = loaded.focused_roi().map(|roi| Focused {
+        roi,
+        results: results.iter().map(|(_, result)| result).collect(),
+    });
+    let applications: Vec<_> = state.valid_rows().collect();
+    let inputs = applications.iter().map(|(number, _)| {
+        let input = &state.inputs()[number.0 - 1];
+        present::input_name(*number, input)
+    });
+    let names: Vec<String> = inputs.collect();
+    let view = View {
+        applications: &applications,
+        names: &names,
+        last_row: loaded.measurement.last_row(),
+        focused,
+        placing: state.placing(),
+        visible: state.visible,
+        height,
+    };
+    let event = loaded.chart.show(ui, &view);
+    match state.placing() {
+        Some(application) => {
+            let input = &state.inputs()[application.0 - 1];
+            let name = present::input_name(application, input);
+            let accent = theme::palette(ui).accent;
+            let text = tr!("chart.placing", application = name);
+            ui.label(theme::strong_body(text).color(accent));
+        }
+        None => {
+            atoms::weak_text(ui, tr!("chart.help")).on_hover_text(tr!("chart.help_view"));
+        }
     }
-    action.or(figure)
+    event.map(|event| match event {
+        ChartEvent::Rows(application, rows) => Action::SetRows(application, rows),
+        ChartEvent::Placed(rows) => Action::FinishPlacing(Some(rows)),
+        ChartEvent::PlacingEnded => Action::FinishPlacing(None),
+        ChartEvent::Peak(application, row) => {
+            Action::Correct(application, Some(Correction::Peak(row)))
+        }
+    })
+}
+
+/// Inputs and results of every application side by side.
+pub fn applications(ui: &mut Ui, state: &State) -> Option<Action> {
+    let mut action = None;
+    let focused = state.focused_results();
+    let spacing = 2.0 * theme::SECTION_SPACING;
+    let columns = ((ui.available_width() + spacing) / (theme::CARD_WIDTH + spacing)) as usize;
+    let columns = columns.clamp(1, state.inputs().len().max(1));
+    let cards: Vec<_> = (1..)
+        .map(ApplicationNumber)
+        .zip(state.inputs().iter().zip(state.results()))
+        .collect();
+    for line in cards.chunks(columns) {
+        ui.scope(|ui| {
+            let normal = ui.spacing().item_spacing.x;
+            ui.spacing_mut().item_spacing.x = spacing;
+            ui.columns(columns, |uis| {
+                for (ui, (number, (input, result))) in uis.iter_mut().zip(line) {
+                    ui.spacing_mut().item_spacing.x = normal;
+                    ui.push_id(number.0, |ui| {
+                        let placing = state.placing() == Some(*number);
+                        match molecules::application_input(ui, input, placing) {
+                            Some(ApplicationChange::Input(input)) => {
+                                action = Some(Action::SetInput(*number, input));
+                            }
+                            Some(ApplicationChange::Place) => {
+                                action = Some(Action::ChoosePlacing(*number));
+                            }
+                            None => {}
+                        }
+                        let own = focused.iter().find(|(a, _)| a.number == *number);
+                        if let Some((application, own)) = own
+                            && let Some(new) = molecules::roi_result(ui, application, own)
+                        {
+                            action = Some(Action::Correct(*number, new));
+                        }
+                        match result {
+                            Ok(report) => molecules::application_result(ui, report),
+                            Err(failure) => molecules::application_failure(ui, input, failure),
+                        }
+                    });
+                }
+            });
+        });
+        ui.add_space(theme::SECTION_SPACING);
+    }
+    action
+}
+
+/// Number of applications and the limit for a response.
+pub fn evaluation_settings(ui: &mut Ui, state: &State, response_limit: f64) -> Option<Action> {
+    let mut action = None;
+    let count = state.inputs().len();
+    ui.horizontal_wrapped(|ui| {
+        let add = Button::new(tr!("input.add_application"));
+        if ui.add_enabled(count < MAX_APPLICATIONS, add).clicked() {
+            action = Some(Action::SetApplicationCount(count + 1));
+        }
+        let remove = Button::new(tr!("input.remove_application"));
+        if ui.add_enabled(count > 1, remove).clicked() {
+            action = Some(Action::SetApplicationCount(count - 1));
+        }
+        ui.add_space(theme::SECTION_SPACING);
+        if let Some(limit) = molecules::response_limit(ui, response_limit) {
+            action = Some(Action::SetResponseLimit(limit));
+        }
+    });
+    action
+}
+
+/// Overview of the results and buttons to save them as tables.
+pub fn tables(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
+    let report = state.report()?;
+    let mut action = None;
+    ui.heading(tr!("results.tables"));
+    atoms::weak_text(ui, tr!("results.export_help"));
+    let size = [ui.available_width(), 38.0];
+    let export = atoms::primary_button(ui, tr!("results.export"));
+    if ui.add_sized(size, export).clicked() {
+        action = Some(Action::Export);
+    }
+    let append = Button::new(tr!("results.append"));
+    if ui
+        .add_sized(size, append)
+        .on_hover_text(tr!("results.append_help"))
+        .clicked()
+    {
+        action = Some(Action::Append);
+    }
+    job_status(ui, state);
+    for file in state.exported() {
+        let accent = theme::palette(ui).accent;
+        let text = tr!("results.exported", file = file.display());
+        ui.label(RichText::new(text).color(accent));
+    }
+    ui.add_space(theme::SECTION_SPACING);
+
+    ui.heading(tr!("results.title"));
+    let highest = report.applications.iter().map(|a| a.mean_amplitude);
+    let highest = highest.fold(1.0, f64::max);
+    for application in &report.applications {
+        ui.label(theme::strong_body(present::application_title(
+            &application.application,
+        )));
+        let width = ui.available_width();
+        atoms::meter(ui, (application.mean_amplitude / highest) as f32, width);
+        ui.label(present::mean_amplitude(application))
+            .on_hover_text(present::application_result(application));
+        atoms::weak_text(ui, present::responding(application));
+        ui.add_space(4.0);
+    }
+    ui.label(present::summary(report));
+    for roi in &report.excluded {
+        let reason = present::exclusion_reason(loaded.details.reasons.get(roi));
+        let text = tr!("exclusion.of_roi", roi = roi.0, reason = reason);
+        atoms::weak_text(ui, text);
+    }
+    action
+}
+
+/// Image for papers and talks as it will be saved.
+pub fn figure(
+    ui: &mut Ui,
+    loaded: &Loaded,
+    settings: FigureSettings,
+    preview: &Preview,
+) -> Option<Action> {
+    let mut action = None;
+    ui.heading(tr!("figure.title"));
+    ui.horizontal_wrapped(|ui| {
+        let roi = tr!("chart.roi", roi = loaded.focused.0);
+        let options = [
+            (true, roi, tr!("figure.single_help")),
+            (false, tr!("figure.mean"), tr!("figure.mean_help")),
+        ];
+        for (single, name, help) in options {
+            let button = Button::selectable(preview.single == single, name);
+            if ui.add(button).on_hover_text(help).clicked() {
+                action = Some(Action::ShowSingle(single));
+            }
+        }
+        ui.add_space(theme::SECTION_SPACING);
+        if let Some(settings) = molecules::figure_settings(ui, settings) {
+            action = Some(Action::SetFigure(settings));
+        }
+    });
+    preview.show(ui);
+    ui.horizontal(|ui| {
+        let png = atoms::primary_button(ui, tr!("figure.save_png"));
+        if ui.add_enabled(preview.is_drawn(), png).clicked() {
+            action = Some(Action::SaveFigure(crate::figure::PNG_EXTENSION));
+        }
+        let svg = Button::new(tr!("figure.save_svg"));
+        if ui.add_enabled(preview.is_drawn(), svg).clicked() {
+            action = Some(Action::SaveFigure(crate::figure::SVG_EXTENSION));
+        }
+    });
+    atoms::weak_text(ui, tr!("figure.base_help"));
+    action
 }
