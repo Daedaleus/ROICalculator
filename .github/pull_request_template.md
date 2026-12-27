@@ -10,4 +10,4 @@
 - [ ] `cargo fmt`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass
 - [ ] New logic has tests in `src/tests/`
 - [ ] New display texts are in `locales/app.yml` in both languages
-- [ ] README / CONTRIBUTING updated if behaviour or usage changed
+- [ ] README / docs / CONTRIBUTING updated if behaviour or usage changed
