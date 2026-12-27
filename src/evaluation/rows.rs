@@ -65,6 +65,17 @@ impl RowRange {
         self.end
     }
 
+    /// Range between two rows in any order, as far as baseline and table allow;
+    /// `None` if the table is too short.
+    pub fn between(a: usize, b: usize, last_row: usize) -> Option<Self> {
+        let inside = |row: usize| row.min(last_row).max(Self::MIN_START);
+        let rows = Self {
+            start: inside(a.min(b)),
+            end: inside(a.max(b)),
+        };
+        (rows.end <= last_row).then_some(rows)
+    }
+
     /// Moves the start as far as baseline and end allow.
     pub fn with_start(self, start: usize) -> Self {
         Self {

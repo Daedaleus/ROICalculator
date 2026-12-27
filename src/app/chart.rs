@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use eframe::egui::{Align2, CursorIcon, Pos2, Ui};
+use eframe::egui::{Align2, CursorIcon, PointerButton, Pos2, Response, Ui};
 use egui_plot::{
     HoverPosition, Line, LineStyle, MarkerShape, Plot, PlotPoint, PlotPoints, PlotTransform,
     Points, Span,
@@ -23,11 +23,18 @@ pub struct Focused<'a> {
 /// Change made with the mouse.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ChartEvent {
-    /// Start or end was dragged.
+    /// Start or end was dragged, or a new range is being dragged.
     Rows(ApplicationNumber, RowRange),
+    /// A click set a new range.
+    Placed(RowRange),
+    /// The new range was dragged; it has the rows reported last.
+    PlacingEnded,
     /// Another peak of the focused ROI was clicked, with its row.
     Peak(ApplicationNumber, usize),
 }
+
+/// Length of an application set with a single click.
+const PLACED_ROWS: usize = 60;
 
 /// Prepared points, so that nothing is calculated per frame.
 pub struct Chart {
@@ -54,16 +61,19 @@ impl Chart {
         applications: &[(ApplicationNumber, RowRange)],
         last_row: usize,
         focused: Option<&Focused<'_>>,
+        placing: Option<ApplicationNumber>,
     ) -> Option<ChartEvent> {
         let colors = theme::chart_colors(ui);
-        // Edge under the pointer, from the last frame: the plot has to know
-        // before it is shown whether dragging moves an edge or the view.
+        // Edge under the pointer, from the last frame: it stays held, even if
+        // the pointer is faster.
         let grip_id = ui.scope_id().with("grip");
         let grip: Option<Grip> = ui.data(|data| data.get_temp(grip_id)).flatten();
         let plot = Plot::new("signal")
             .height(theme::CHART_HEIGHT)
             .allow_scroll(false)
-            .allow_drag(grip.is_none())
+            // The left button only works on rows and peaks; the view must not
+            // move by accident.
+            .pan_pointer_button(PointerButton::Middle)
             .x_axis_label(tr!("chart.rows"))
             .y_axis_label(tr!("chart.signal"))
             .label_formatter(hover_text)
@@ -124,12 +134,18 @@ impl Chart {
             });
 
         let (response, transform) = (plot.response, plot.transform);
-        // A held edge stays held, even if the pointer is faster.
         if !ui.input(|input| input.pointer.any_down()) {
             let next = response
                 .hover_pos()
                 .and_then(|pointer| edge_at(pointer, &transform, applications));
             ui.data_mut(|data| data.insert_temp(grip_id, next));
+        }
+        if let Some(application) = placing {
+            if response.contains_pointer() {
+                ui.ctx().set_cursor_icon(CursorIcon::Crosshair);
+            }
+            let press = ui.input(|input| input.pointer.press_origin());
+            return placed(&response, &transform, application, press, last_row);
         }
         if grip.is_some() && (response.contains_pointer() || response.dragged()) {
             ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
@@ -138,12 +154,40 @@ impl Chart {
         if let Some(grip) = grip {
             let row = transform.value_from_position(pointer).x;
             return response
-                .dragged()
+                .dragged_by(PointerButton::Primary)
                 .then(|| grip.moved(row, applications, last_row))?;
         }
         let roi = focused.filter(|_| response.clicked())?.roi;
         peak_at(pointer, &transform, applications, roi)
     }
+}
+
+/// New range from the pressed row to the pointer. A click without dragging
+/// gives a usual length, to be adjusted at the edges.
+fn placed(
+    response: &Response,
+    transform: &PlotTransform,
+    application: ApplicationNumber,
+    press: Option<Pos2>,
+    last_row: usize,
+) -> Option<ChartEvent> {
+    // Negative positions become 0.
+    let row_at = |x: f32| {
+        let position = Pos2::new(x, response.rect.center().y);
+        transform.value_from_position(position).x.round() as usize
+    };
+    let row = row_at(response.interact_pointer_pos()?.x);
+    if response.clicked() {
+        return RowRange::between(row, row + PLACED_ROWS, last_row).map(ChartEvent::Placed);
+    }
+    if response.drag_stopped_by(PointerButton::Primary) {
+        return Some(ChartEvent::PlacingEnded);
+    }
+    if !response.dragged_by(PointerButton::Primary) {
+        return None;
+    }
+    let rows = RowRange::between(row_at(press?.x), row, last_row)?;
+    Some(ChartEvent::Rows(application, rows))
 }
 
 /// Edge of an application that can be dragged.

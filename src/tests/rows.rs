@@ -60,3 +60,11 @@ fn edges_move_only_as_far_as_possible() {
     assert_eq!(edges(rows.with_end(50, 100)), (60, 60));
     assert_eq!(edges(rows.with_end(101, 100)), (60, 100));
 }
+
+#[test]
+fn range_between_two_rows_stays_inside_of_the_table() {
+    let between = |a, b, last| RowRange::between(a, b, last).map(|r| (r.start(), r.end()));
+    assert_eq!(between(80, 60, 100), Some((60, 80)));
+    assert_eq!(between(0, 300, 100), Some((RowRange::MIN_START, 100)));
+    assert_eq!(between(10, 20, 30), None, "no row with a complete baseline");
+}

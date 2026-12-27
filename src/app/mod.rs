@@ -124,7 +124,8 @@ impl RoiCalculator {
                 self.state.correct(application, correction);
             }
             Action::SetRows(application, rows) => self.state.set_rows(application, rows),
-            Action::Place(application) => self.state.place(application),
+            Action::ChoosePlacing(application) => self.state.choose_placing(application),
+            Action::FinishPlacing(rows) => self.state.finish_placing(rows),
             Action::StartOver => self.state.start_over(),
             Action::Evaluate => self.state.evaluate(),
             Action::Export => self.export(),

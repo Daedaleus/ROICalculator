@@ -21,7 +21,10 @@ pub enum Action {
     /// Of the focused ROI; `None` returns to the automatic peak.
     Correct(ApplicationNumber, Option<Correction>),
     SetRows(ApplicationNumber, RowRange),
-    Place(ApplicationNumber),
+    /// Set the rows in the chart next, or cancel this.
+    ChoosePlacing(ApplicationNumber),
+    /// `None` keeps the rows set while dragging.
+    FinishPlacing(Option<RowRange>),
     StartOver,
     Evaluate,
     Export,
@@ -74,13 +77,15 @@ pub fn form(ui: &mut Ui, state: &mut State) -> Option<Action> {
         state.set_application_count(count);
     }
     let has_chart = state.loaded().is_some();
+    let current = state.placing();
     let mut edited = false;
     Grid::new("applications").show(ui, |ui| {
         for (input, number) in state.inputs_mut().iter_mut().zip(1..) {
             let number = ApplicationNumber(number);
-            match molecules::application(ui, number, input, has_chart) {
+            let placing = has_chart.then_some(current == Some(number));
+            match molecules::application(ui, number, input, placing) {
                 Some(ApplicationChange::Edited) => edited = true,
-                Some(ApplicationChange::Place) => action = Some(Action::Place(number)),
+                Some(ApplicationChange::Place) => action = Some(Action::ChoosePlacing(number)),
                 None => {}
             }
         }
@@ -110,9 +115,17 @@ fn signal(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
     let last_row = loaded.measurement.last_row();
     let chart = loaded
         .chart
-        .show(ui, &applications, last_row, focused.as_ref())
+        .show(
+            ui,
+            &applications,
+            last_row,
+            focused.as_ref(),
+            state.placing(),
+        )
         .map(|event| match event {
             ChartEvent::Rows(application, rows) => Action::SetRows(application, rows),
+            ChartEvent::Placed(rows) => Action::FinishPlacing(Some(rows)),
+            ChartEvent::PlacingEnded => Action::FinishPlacing(None),
             ChartEvent::Peak(application, row) => {
                 Action::Correct(application, Some(Correction::Peak(row)))
             }
@@ -123,7 +136,10 @@ fn signal(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
             correction = Some(Action::Correct(application.number, new));
         }
     }
-    ui.small(tr!("chart.help"));
+    match state.placing() {
+        Some(application) => ui.strong(tr!("chart.placing", application = application.0)),
+        None => ui.small(tr!("chart.help")),
+    };
     change.or(focus).or(chart).or(correction)
 }
 

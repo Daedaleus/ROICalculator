@@ -21,8 +21,8 @@ chart.focus:
   de: "Hervorheben:"
   en: "Highlight:"
 chart.help:
-  de: "Blau: Mittelwert. Orange: hervorgehobene ROI, Punkte an ihren Peaks, gestrichelt die Basislinie der AUC; ein Klick auf ihre Kurve wählt einen anderen Peak. Start und Ende der blauen Bereiche lassen sich ziehen. Strg + Mausrad zoomt, Doppelklick setzt zurück."
-  en: "Blue: mean. Orange: highlighted ROI, dots at its peaks, dashed the baseline of the AUC; click its line to choose another peak. Drag the edges of the blue areas to move start and end. Ctrl + wheel zooms, double-click resets."
+  de: "Blau: Mittelwert. Orange: hervorgehobene ROI, Punkte an ihren Peaks, gestrichelt die Basislinie der AUC; ein Klick auf ihre Kurve wählt einen anderen Peak. Start und Ende der blauen Bereiche lassen sich ziehen. Strg + Mausrad zoomt, mittlere Maustaste verschiebt, Doppelklick setzt zurück."
+  en: "Blue: mean. Orange: highlighted ROI, dots at its peaks, dashed the baseline of the AUC; click its line to choose another peak. Drag the edges of the blue areas to move start and end. Ctrl + wheel zooms, middle button moves, double-click resets."
 chart.mean:
   de: "Mittelwert"
   en: "Mean"
@@ -32,6 +32,9 @@ chart.no_focus:
 chart.peak:
   de: "Peak"
   en: "Peak"
+chart.placing:
+  de: "Applikation %{application}: Drücke im Grafen am Start die linke Maustaste und ziehe bis zum Ende."
+  en: "Application %{application}: press the left mouse button at the start in the chart and drag to the end."
 chart.point:
   de: "%{name}\nZeile %{row}\n%{value}"
   en: "%{name}\nRow %{row}\n%{value}"
