@@ -3,6 +3,7 @@
 //! no measured values themselves.
 
 use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
@@ -36,6 +37,20 @@ pub struct SavedEvaluation {
     /// Missing in evaluations of earlier versions.
     #[serde(default, skip_serializing_if = "ExclusionReasons::is_empty")]
     pub exclusion_reasons: ExclusionReasons,
+    /// Where the measurement was last opened. Missing in evaluations of earlier
+    /// versions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
+}
+
+/// What the list of earlier evaluations shows beside the inputs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Source {
+    pub file: PathBuf,
+    /// Number of ROIs in the file.
+    pub rois: usize,
+    /// The results were exported and did not change since.
+    pub exported: bool,
 }
 
 impl SavedEvaluation {
@@ -69,6 +84,12 @@ impl SavedEvaluations {
         let mut entries = self.entries.iter();
         let found = entries.find(|(fingerprint, _)| *fingerprint == measurement);
         found.map(|(_, evaluation)| evaluation)
+    }
+
+    /// Evaluations whose file is known, the last used first.
+    pub fn recent(&self) -> impl Iterator<Item = (&SavedEvaluation, &Source)> {
+        let entries = self.entries.iter().rev();
+        entries.filter_map(|(_, evaluation)| Some((evaluation, evaluation.source.as_ref()?)))
     }
 
     /// Replaces the earlier evaluation; an empty one only removes it.

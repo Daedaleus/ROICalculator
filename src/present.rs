@@ -5,9 +5,10 @@
 
 use crate::evaluation::{
     Application, ApplicationNumber, ApplicationReport, BASELINE_ROWS, EvaluationError,
-    ExclusionReason, Report, RoiError, RoiResult, RowRange, RowRangeError,
+    ExclusionReason, Labels, Report, RoiError, RoiNumber, RoiResult, RowRange, RowRangeError,
 };
 use crate::figure::FigureError;
+use crate::saved::ApplicationInput;
 use crate::tr;
 use crate::workbook::{ReadError, WriteError};
 
@@ -106,10 +107,109 @@ pub fn summary(report: &Report) -> String {
 
 /// Name of an application, or its number if it has none.
 pub fn application_name(application: &Application) -> String {
-    match application.name.trim() {
-        "" => tr!("application.unnamed", application = application.number.0),
+    name_or_number(&application.name, application.number)
+}
+
+fn name_or_number(name: &str, number: ApplicationNumber) -> String {
+    match name.trim() {
+        "" => tr!("application.unnamed", application = number.0),
         name => name.to_owned(),
     }
+}
+
+fn with_treatment(name: String, treatment: &str) -> String {
+    match treatment.trim() {
+        "" => name,
+        treatment => format!("{name}, {treatment}"),
+    }
+}
+
+/// Name of an application with its treatment.
+pub fn application_title(application: &Application) -> String {
+    with_treatment(application_name(application), &application.treatment)
+}
+
+/// Like [`application_title`], for inputs that may not be complete.
+pub fn input_name(number: ApplicationNumber, input: &ApplicationInput) -> String {
+    with_treatment(name_or_number(&input.name, number), &input.treatment)
+}
+
+/// What the user stated about a measurement, in short.
+pub fn labels(labels: &Labels) -> String {
+    let slice = match labels.slice.trim() {
+        "" => String::new(),
+        slice => tr!("saved.slice", slice = slice),
+    };
+    let parts = [&labels.animal, &slice, &labels.group, &labels.sex];
+    let parts = parts.map(|part| part.trim());
+    let parts: Vec<&str> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+    parts.join(" · ")
+}
+
+/// Result of a ROI in a few letters: how strong it reacts to the first
+/// application, or to how many if it does not react to all.
+pub fn roi_note<'a>(
+    roi: RoiNumber,
+    applications: impl Iterator<Item = &'a ApplicationReport>,
+    rois: &[RoiNumber],
+) -> String {
+    let Some(index) = rois.iter().position(|number| *number == roi) else {
+        return tr!("exclusion.short");
+    };
+    let results = applications.filter_map(|report| report.results.get(index));
+    let results: Vec<&RoiResult> = results.collect();
+    let responding = results.iter().filter(|result| result.responds()).count();
+    match results.first() {
+        None => String::new(),
+        Some(first) if responding == results.len() => {
+            tr!("chart.amplitude", amplitude = first.amplitude : {:.0})
+        }
+        Some(_) => tr!(
+            "results.responding_short",
+            responding = responding,
+            all = results.len()
+        ),
+    }
+}
+
+/// Peak, base and area of a ROI on one line.
+pub fn roi_details(result: &RoiResult) -> String {
+    let baseline = tr!("results.base", baseline = result.baseline : {:.1});
+    let text = match (result.peak_row, result.auc()) {
+        (Some(row), Some(auc)) => tr!(
+            "results.details_with_auc",
+            row = row,
+            base = baseline,
+            auc = auc : {:.0}
+        ),
+        (Some(row), None) => tr!("results.details", row = row, base = baseline),
+        (None, _) => tr!("results.details_no_response", base = baseline),
+    };
+    match result.correction {
+        Some(_) => tr!("results.corrected", result = text),
+        None => text,
+    }
+}
+
+/// Mean amplitude of the evaluated ROIs with its standard error.
+pub fn mean_amplitude(report: &ApplicationReport) -> String {
+    let error = report.amplitudes().and_then(|values| values.error());
+    match error {
+        Some(error) => tr!(
+            "results.mean_with_error",
+            amplitude = report.mean_amplitude : {:.1},
+            error = error : {:.1}
+        ),
+        None => tr!("results.mean", amplitude = report.mean_amplitude : {:.1}),
+    }
+}
+
+pub fn responding(report: &ApplicationReport) -> String {
+    tr!(
+        "results.responding",
+        responding = report.responding(),
+        rois = report.results.len()
+    )
 }
 
 /// Result of one ROI, to check its peak.

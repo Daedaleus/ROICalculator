@@ -5,51 +5,54 @@ _version: 2
 app.busy:
   de: "Bitte warten …"
   en: "Please wait …"
+app.project:
+  de: "Projekt auf GitHub"
+  en: "Project on GitHub"
 app.title:
   de: "ROI Calculator"
   en: "ROI Calculator"
 application.unnamed:
   de: "Applikation %{application}"
   en: "Application %{application}"
+chart.amplitude:
+  de: "%{amplitude} %"
+  en: "%{amplitude} %"
 chart.auc:
   de: "Basislinie der AUC"
   en: "Baseline of the AUC"
-chart.base:
-  de: "Base"
-  en: "Base"
-chart.focus:
-  de: "Hervorheben:"
-  en: "Highlight:"
 chart.help:
-  de: "Blau: Mittelwert. Orange: hervorgehobene ROI, Punkte an ihren Peaks, gestrichelt die Basislinie der AUC; ein Klick auf ihre Kurve wählt einen anderen Peak. Start und Ende der blauen Bereiche lassen sich ziehen. Strg + Mausrad zoomt, mittlere Maustaste verschiebt, Doppelklick setzt zurück."
-  en: "Blue: mean. Orange: highlighted ROI, dots at its peaks, dashed the baseline of the AUC; click its line to choose another peak. Drag the edges of the blue areas to move start and end. Ctrl + wheel zooms, middle button moves, double-click resets."
+  de: "Klick auf einen anderen Peak übernimmt ihn. Die blauen Kanten lassen sich ziehen. Alles wird sofort neu berechnet."
+  en: "Click another peak to use it instead. Drag the blue edges to move an application. Everything is recalculated at once."
+chart.help_view:
+  de: "Orange: die gewählte ROI, gefüllt ihre AUC, gestrichelt deren Basislinie. Blau: Mittelwert. Grau hinterlegt: Zeilen der Base. Strg + Mausrad zoomt, mittlere Maustaste verschiebt, Doppelklick setzt zurück."
+  en: "Orange: the chosen ROI, filled its AUC, dashed the baseline of it. Blue: mean. Grey background: rows of the base. Ctrl + wheel zooms, middle button moves, double-click resets."
 chart.mean:
   de: "Mittelwert"
   en: "Mean"
-chart.no_focus:
-  de: "keine"
-  en: "none"
-chart.peak:
-  de: "Peak"
-  en: "Peak"
+chart.next:
+  de: "Nächste ROI"
+  en: "Next ROI"
+chart.others:
+  de: "Andere ROIs"
+  en: "Other ROIs"
 chart.placing:
-  de: "Applikation %{application}: Drücke im Grafen am Start die linke Maustaste und ziehe bis zum Ende."
-  en: "Application %{application}: press the left mouse button at the start in the chart and drag to the end."
+  de: "%{application}: im Grafen am Start drücken und bis zum Ende ziehen."
+  en: "%{application}: press at the start in the chart and drag to the end."
 chart.point:
   de: "%{name}\nZeile %{row}\n%{value}"
   en: "%{name}\nRow %{row}\n%{value}"
+chart.previous:
+  de: "Vorherige ROI"
+  en: "Previous ROI"
 chart.roi:
   de: "ROI %{roi}"
   en: "ROI %{roi}"
-chart.rows:
-  de: "Zeile der Tabelle"
-  en: "Row of the table"
-chart.signal:
-  de: "Signal"
-  en: "Signal"
+chart.row:
+  de: "Zeile %{row}"
+  en: "Row %{row}"
 correction.automatic:
-  de: "Automatisch"
-  en: "Automatic"
+  de: "Zurück zu automatisch"
+  en: "Back to automatic"
 correction.no_response:
   de: "Keine Reaktion"
   en: "No response"
@@ -134,15 +137,24 @@ exclusion.no_clear_response:
 exclusion.none:
   de: "Kein Grund angegeben"
   en: "No reason given"
+exclusion.of_roi:
+  de: "ROI %{roi} ausgelassen: %{reason}"
+  en: "ROI %{roi} left out: %{reason}"
 exclusion.other:
   de: "Eigener Text"
   en: "Own text"
+exclusion.short:
+  de: "ausgelassen"
+  en: "left out"
 exclusion.title:
-  de: "Gründe für ausgelassene ROIs (%{count})"
-  en: "Reasons for excluded ROIs (%{count})"
+  de: "Ausgelassen:"
+  en: "Left out:"
 figure.axes:
   de: "Achsen"
   en: "Axes"
+figure.base_help:
+  de: "Ein F₀ für die ganze Aufnahme: die Base der ersten Applikation."
+  en: "One F₀ for the whole recording: the base of the first application."
 figure.mean:
   de: "Mittelwert"
   en: "Mean"
@@ -152,93 +164,126 @@ figure.mean_help:
 figure.save:
   de: "Graf als Bild speichern"
   en: "Save graph as image"
+figure.save_png:
+  de: "PNG speichern"
+  en: "Save PNG"
+figure.save_svg:
+  de: "SVG speichern"
+  en: "Save SVG"
 figure.scale_bar:
   de: "Maßstabsbalken"
   en: "Scale bar"
-figure.single:
-  de: "Einzelne ROI"
-  en: "Single ROI"
 figure.single_help:
-  de: "Die oben hervorgehobene ROI, bezogen auf ihre Base der ersten Applikation."
-  en: "The ROI highlighted above, relative to its base of the first application."
+  de: "Die gewählte ROI, bezogen auf ihre Base der ersten Applikation."
+  en: "The chosen ROI, relative to its base of the first application."
 figure.title:
-  de: "Graf als Bild speichern:"
-  en: "Save graph as image:"
+  de: "Graf für Paper und Vorträge"
+  en: "Graph for papers and talks"
+file.choose:
+  de: "Datei wählen"
+  en: "Choose a file"
+file.drop:
+  de: "Excel-Tabelle hier ablegen"
+  en: "Drop an Excel table here"
+file.drop_now:
+  de: "Loslassen zum Öffnen"
+  en: "Release to open"
 file.excel:
   de: "Excel-Datei"
   en: "Excel file"
-file.load:
-  de: "Datei laden"
-  en: "Load file"
-file.none:
-  de: "Keine Datei geladen"
-  en: "No file loaded"
+file.formats:
+  de: ".xls oder .xlsx, auch das alte Excel-2-Format"
+  en: ".xls or .xlsx, also the old Excel 2 format"
+file.layout:
+  de: "In der ersten Zeile stehen Überschriften, in Spalte B die Zeit, ab Spalte C je Spalte eine ROI. Zeilen zählen wie in Excel."
+  en: "The first row holds headings, column B the time, and every column from C on one ROI. Rows are counted as Excel shows them."
+file.others:
+  de: "Messungen"
+  en: "Measurements"
 file.png:
   de: "PNG-Bild (300 dpi)"
   en: "PNG image (300 dpi)"
 file.svg:
   de: "SVG-Vektorgrafik"
   en: "SVG vector graphic"
+input.add_application:
+  de: "Applikation hinzufügen"
+  en: "Add application"
 input.all_rois:
   de: "Alle"
   en: "All"
 input.animal:
-  de: "Tier:"
-  en: "Animal:"
-input.application_count:
-  de: "Anzahl Applikationen"
-  en: "Application count"
+  de: "Tier"
+  en: "Animal"
 input.end:
-  de: "Endzeile:"
-  en: "End row:"
-input.evaluate:
-  de: "Auswerten"
-  en: "Evaluate"
+  de: "Endzeile"
+  en: "End row"
 input.experiment_type:
-  de: "Art des Experiments:"
-  en: "Experiment type:"
+  de: "Art"
+  en: "Type"
 input.group:
-  de: "Gruppe:"
-  en: "Group:"
+  de: "Gruppe"
+  en: "Group"
+input.include:
+  de: "ROI %{roi} auswerten"
+  en: "Evaluate ROI %{roi}"
 input.labels_help:
   de: "Für die Zusammenfassung im Export: Messungen mit gleichem Tier und Schnitt gehören zusammen."
   en: "For the summary in the export: measurements with the same animal and slice belong together."
+input.leave_out:
+  de: "Auslassen"
+  en: "Leave out"
 input.name:
-  de: "%{application} Name:"
-  en: "%{application} Name:"
+  de: "Applikation"
+  en: "Application"
 input.no_rois:
   de: "Keine"
   en: "None"
 input.place:
-  de: "Im Grafen setzen"
-  en: "Place in chart"
-input.reset:
-  de: "Zurücksetzen"
-  en: "Reset"
+  de: "Im Grafen"
+  en: "In chart"
+input.place_help:
+  de: "Start und Ende im Grafen aufziehen"
+  en: "Drag start and end in the chart"
+input.remove_application:
+  de: "Letzte entfernen"
+  en: "Remove last"
 input.response_limit:
-  de: "Keine Reaktion unter (Anteil der Base):"
-  en: "No response below (share of the base):"
+  de: "Keine Reaktion unter"
+  en: "No response below"
 input.response_limit_help:
   de: "Steigt das Mittel aus 3 Zeilen nirgends so weit über die Base, zählt die ROI als keine Reaktion: Amplitude und AUC sind 0. Mit 0 % ist die Regel aus."
   en: "If the mean of 3 rows never rises this far above the base, the ROI counts as no response: amplitude and AUC are 0. With 0 % the rule is off."
 input.rois:
-  de: "ROIs (abgewählte werden nicht ausgewertet):"
-  en: "ROIs (unselected ones are not evaluated):"
+  de: "%{used} von %{all} ROIs verwendet"
+  en: "%{used} of %{all} ROIs used"
+input.rows:
+  de: "Zeilen"
+  en: "Rows"
+input.rows_missing:
+  de: "Zeilen eintragen oder im Grafen aufziehen."
+  en: "Enter the rows or drag them in the chart."
 input.sex:
-  de: "Geschlecht:"
-  en: "Sex:"
+  de: "Geschlecht"
+  en: "Sex"
 input.slice:
-  de: "Schnitt:"
-  en: "Slice:"
+  de: "Schnitt"
+  en: "Slice"
 input.start:
-  de: "Startzeile:"
-  en: "Start row:"
+  de: "Startzeile"
+  en: "Start row"
 input.statements_help:
   de: "Optional, für den Export. Schreibe gleiche Angaben immer gleich, damit sie in der Statistik zusammengehören."
   en: "Optional, for the export. Always spell the same statement the same way, so that it belongs together in the statistics."
+input.to:
+  de: "bis"
+  en: "to"
 input.treatment:
-  de: "Behandlung:"
-  en: "Treatment:"
+  de: "Behandlung"
+  en: "Treatment"
+input.use_again:
+  de: "Wieder verwenden"
+  en: "Use again"
 results.append:
   de: "An Ergebnisdatei anhängen"
   en: "Add to results file"
@@ -248,27 +293,66 @@ results.append_help:
 results.application:
   de: "%{application} (Zeilen %{start}–%{end}): mittlere Amplitude %{amplitude} %"
   en: "%{application} (rows %{start}–%{end}): mean amplitude %{amplitude} %"
+results.back:
+  de: "Zurück zu den ROIs"
+  en: "Back to the ROIs"
+results.base:
+  de: "Base %{baseline}"
+  en: "base %{baseline}"
 results.corrected:
   de: "%{result} (von Hand)"
   en: "%{result} (by hand)"
+results.details:
+  de: "Zeile %{row}, %{base}"
+  en: "Row %{row}, %{base}"
+results.details_no_response:
+  de: "Keine Reaktion, %{base}"
+  en: "No response, %{base}"
+results.details_with_auc:
+  de: "Zeile %{row}, %{base}, AUC %{auc} % · s"
+  en: "Row %{row}, %{base}, AUC %{auc} % · s"
 results.export:
-  de: "Exportieren"
-  en: "Export"
+  de: "Als neue Dateien speichern"
+  en: "Save as new files"
 results.export_help:
-  de: "Speichert eine Excel-Datei und daneben eine CSV-Datei (_long.csv) für die Statistik, z. B. in R."
-  en: "Saves an Excel file and beside it a CSV file (_long.csv) for statistics, e.g. in R."
+  de: "Eine Excel-Datei und daneben eine CSV-Datei (_long.csv) für die Statistik, z. B. in R."
+  en: "An Excel file and beside it a CSV file (_long.csv) for statistics, e.g. in R."
 results.exported:
   de: "Gespeichert: %{file}"
   en: "Saved: %{file}"
+results.incomplete:
+  de: "Erst alle Applikationen vollständig eintragen."
+  en: "Complete all applications first."
+results.mean:
+  de: "%{amplitude} % im Mittel"
+  en: "%{amplitude} % on average"
+results.mean_with_error:
+  de: "%{amplitude} ± %{error} % im Mittel"
+  en: "%{amplitude} ± %{error} % on average"
 results.no_response:
   de: "%{application}: keine Reaktion, Base %{baseline}"
   en: "%{application}: no response, base %{baseline}"
+results.open:
+  de: "Ergebnisse speichern"
+  en: "Save results"
+results.responding:
+  de: "%{responding} von %{rois} reagieren"
+  en: "%{responding} of %{rois} respond"
+results.responding_short:
+  de: "%{responding} von %{all}"
+  en: "%{responding} of %{all}"
 results.roi:
   de: "%{application}: Peak %{peak} in Zeile %{row}, Base %{baseline}, Amplitude %{amplitude} %"
   en: "%{application}: peak %{peak} in row %{row}, base %{baseline}, amplitude %{amplitude} %"
 results.summary:
   de: "Ausgewertete ROIs: %{rois}, ausgelassen: %{excluded}, von Hand korrigierte Peaks: %{corrected}"
   en: "Evaluated ROIs: %{rois}, left out: %{excluded}, peaks corrected by hand: %{corrected}"
+results.tables:
+  de: "Tabellen"
+  en: "Tables"
+results.title:
+  de: "Ergebnisse"
+  en: "Results"
 results.with_auc:
   de: "%{result}, mittlere AUC %{auc} % · s"
   en: "%{result}, mean AUC %{auc} % · s"
@@ -284,12 +368,45 @@ results.with_responding:
 saved.discard:
   de: "Verwerfen"
   en: "Discard"
+saved.exported:
+  de: "exportiert"
+  en: "exported"
+saved.help:
+  de: "Zeilen, ausgelassene ROIs und Korrekturen sind noch da."
+  en: "Rows, left out ROIs and corrections are still there."
+saved.none:
+  de: "Hier stehen später die Messungen, die du schon ausgewertet hast."
+  en: "Measurements you have evaluated will be listed here."
+saved.not_exported:
+  de: "nicht exportiert"
+  en: "not exported"
 saved.restored:
   de: "Eingaben der letzten Auswertung wiederhergestellt."
   en: "Inputs of the last evaluation restored."
+saved.rois:
+  de: "%{used} von %{all} ROIs"
+  en: "%{used} of %{all} ROIs"
+saved.slice:
+  de: "Schnitt %{slice}"
+  en: "Slice %{slice}"
+saved.title:
+  de: "Auswertung fortsetzen"
+  en: "Continue an evaluation"
+settings.appearance:
+  de: "Farben"
+  en: "Colours"
+settings.dark:
+  de: "Dunkel"
+  en: "Dark"
 settings.language:
   de: "Sprache"
   en: "Language"
-settings.language_system:
+settings.light:
+  de: "Hell"
+  en: "Light"
+settings.system:
   de: "Wie das System"
   en: "Like the system"
+settings.title:
+  de: "Einstellungen"
+  en: "Settings"

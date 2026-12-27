@@ -23,6 +23,22 @@ pub struct Settings {
     pub response_limit: f64,
     #[serde(default)]
     pub figure: FigureSettings,
+    #[serde(default)]
+    pub appearance: Appearance,
+}
+
+/// Light or dark interface.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Appearance {
+    /// Like the operating system.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+impl Appearance {
+    pub const ALL: [Self; 3] = [Self::System, Self::Light, Self::Dark];
 }
 
 impl Settings {
@@ -74,6 +90,7 @@ impl Default for Settings {
             language: Language::default(),
             response_limit: DEFAULT_RESPONSE_LIMIT,
             figure: FigureSettings::default(),
+            appearance: Appearance::default(),
         }
     }
 }

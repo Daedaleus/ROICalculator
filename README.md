@@ -18,7 +18,10 @@
 
 </div>
 
-![Signal over time with two applications, and their results](docs/screenshot.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshot-dark.png">
+  <img src="docs/screenshot.png" alt="One ROI with its peaks and areas for two applications, beside a list of all ROIs">
+</picture>
 
 A desktop app for Windows and Linux. It reads the signal of your **regions of
 interest (ROIs)** and calculates how strongly each of them responds to every
@@ -28,15 +31,18 @@ application of a substance.
 
 - **Base, peak, amplitude and area under the curve** for each ROI and
   application, calculated by the same rules for all cells
-- **Interactive chart:** set start and end with the mouse, check the peak of each
-  ROI and correct it by hand
+- **Made for checking:** all ROIs in a list with a small curve and their result;
+  every change is calculated at once
+- **Interactive chart:** drag start and end of an application, click the right
+  peak if the program took the wrong one
 - **Statistics** over cells, slices and animals: mean, SD, SEM and share of
   responding cells
 - **Excel export**, with several measurements in one results file, and a **CSV
   file for statistics** in R
-- **Graphs as PNG or SVG:** mean ± SEM or a single ROI, with axes or a scale bar
-- **Remembers your inputs** for every measurement
-- **Works offline**, in English and German
+- **Graphs as PNG or SVG:** mean ± SEM or a single ROI, with axes or a scale bar,
+  with a preview
+- **Remembers your inputs** for every measurement, to continue later
+- **Works offline**, in English and German, in light and dark
 
 ## Installation
 
@@ -69,14 +75,17 @@ To build it yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Quick start
 
-1. **Load file:** choose your [Excel table](#input-table).
-2. **Choose the ROIs:** untick those that should not be evaluated, and state why.
-   Animal, slice, group, sex and experiment type are optional.
-3. **Set the applications:** enter start and end row as Excel shows them, or use
-   *Place in chart* and drag from start to end. Name and treatment are optional.
-4. **Check the peaks:** *Highlight* a ROI. If the wrong peak is used, click the
-   right one on its line or choose *No response*.
-5. **Evaluate**, then **Export** the results or save a graph as image.
+1. **Open a measurement:** drop your [Excel table](#input-table) on the window or
+   choose the file. Earlier measurements are listed to continue them.
+2. **Set the applications:** enter start and end row as Excel shows them, or use
+   *In chart* and drag from start to end. Name and treatment are optional, like
+   animal, slice, group, sex and type at the top.
+3. **Check the ROIs** one after the other. If the wrong peak is used, click the
+   right one in the chart or choose *No response*. *Leave out* a ROI that should
+   not be evaluated, and state why.
+4. **Save results:** Excel and CSV files, or a graph as image.
+
+Language and colours follow your system; *Settings* changes them.
 
 ### Input table
 
@@ -105,7 +114,8 @@ area under the curve and the time axis.
 Everything stays on your computer; the program makes no network requests. It
 stores settings, window position and the inputs of earlier evaluations (names,
 treatments, rows, corrections, left out ROIs with reasons, animal, slice, sex,
-group and experiment type), but no measured values. The loaded table is never
+group and experiment type) with the location of their files, but no measured
+values. The loaded table is never
 overwritten.
 
 ## Contributing

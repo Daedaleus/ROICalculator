@@ -5,12 +5,13 @@ use crate::i18n::Locale;
 fn stored_format() {
     let settings = Settings {
         language: Language::Fixed(Locale::English),
+        appearance: Appearance::Dark,
         ..Settings::default()
     };
     let text = concat!(
         r#"{"version":2,"language":{"Fixed":"en"},"response_limit":5.0,"#,
         r#""figure":{"axes":true,"scale_bar":false,"#,
-        r#""scale":{"minutes":5.0,"percent":20.0}}}"#
+        r#""scale":{"minutes":5.0,"percent":20.0}},"appearance":"Dark"}"#
     );
     assert_eq!(serde_json::to_string(&settings).unwrap(), text);
     assert_eq!(serde_json::from_str::<Settings>(text).unwrap(), settings);
@@ -47,4 +48,5 @@ fn scale_bar_can_be_switched_off() {
 #[test]
 fn follows_the_system_by_default() {
     assert_eq!(Settings::default().language, Language::System);
+    assert_eq!(Settings::default().appearance, Appearance::System);
 }

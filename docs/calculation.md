@@ -27,8 +27,8 @@ off. You can also choose
 
 ## Peaks corrected by hand
 
-Click the right peak on the line of the highlighted ROI. The amplitude then uses
-this row. *Automatic* undoes it.
+Choose the ROI in the list and click the right peak on its orange line. The
+amplitude then uses this row. *Back to automatic* undoes it.
 
 ## Area under the curve
 
@@ -39,7 +39,7 @@ program finds the limits and the baseline itself:
   above the noise. This may be outside of the start and end row. If the signal
   does not return to the baseline between two peaks, they count as one response.
 - **Baseline:** a straight line between the medians of the 40 rows before and
-  after the peak. The chart shows it dashed for the highlighted ROI.
+  after the peak. The chart shows it dashed for the chosen ROI, with the area filled.
 
 Divided by the base, like the amplitude, the AUC does not depend on how bright a
 cell is. Without times in the table it stays empty.
@@ -47,5 +47,5 @@ cell is. Without times in the table it stays empty.
 ### Comparison with OriginPro
 
 The area follows *Integrate Peaks* of the Peak Analyzer in OriginPro with the raw
-signal. The program shows it below the chart for the highlighted ROI, to compare
-both. Areas integrated by hand differ, most of all for weak or several peaks.
+signal. To compare both, hold the mouse over the result of the chosen ROI: the
+program shows this area, too. Areas integrated by hand differ, most of all for weak or several peaks.

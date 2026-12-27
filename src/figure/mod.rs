@@ -6,6 +6,7 @@ mod scale_bar;
 mod svg;
 
 use std::path::Path;
+use std::sync::{Arc, LazyLock};
 
 use resvg::{tiny_skia, usvg};
 use serde::{Deserialize, Serialize};
@@ -19,6 +20,8 @@ pub const SVG_EXTENSION: &str = "svg";
 /// 300 dots per inch at the width of the drawing (180 mm, two columns of a
 /// journal).
 const PNG_WIDTH: f32 = 2126.0;
+/// Sharp on usual screens.
+const PREVIEW_WIDTH: f32 = 1500.0;
 
 /// Parts of the image besides the signal and the applications.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -52,30 +55,53 @@ pub fn save(trace: &Trace, style: Style, path: &Path) -> Result<(), FigureError>
     // Build everything first, so that an error leaves an existing file as it is.
     let content = match extension.to_lowercase().as_str() {
         SVG_EXTENSION => svg::draw(trace, style)?.into_bytes(),
-        PNG_EXTENSION => png(&svg::draw(trace, style)?)?,
+        PNG_EXTENSION => pixels(&svg::draw(trace, style)?, PNG_WIDTH)?
+            .encode_png()
+            .map_err(|error| FigureError::Draw(error.to_string()))?,
         _ => return Err(FigureError::UnknownFormat),
     };
     std::fs::write(path, content)?;
     Ok(())
 }
 
-fn png(svg: &str) -> Result<Vec<u8>, FigureError> {
+/// Image as it will be saved, to show it before.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Preview {
+    pub width: usize,
+    pub height: usize,
+    /// Red, green, blue and alpha of every pixel; nothing is transparent.
+    pub rgba: Vec<u8>,
+}
+
+pub fn preview(trace: &Trace, style: Style) -> Result<Preview, FigureError> {
+    let image = pixels(&svg::draw(trace, style)?, PREVIEW_WIDTH)?;
+    Ok(Preview {
+        width: image.width() as usize,
+        height: image.height() as usize,
+        rgba: image.take(),
+    })
+}
+
+fn pixels(svg: &str, width: f32) -> Result<tiny_skia::Pixmap, FigureError> {
     let draw = |error: &dyn std::fmt::Display| FigureError::Draw(error.to_string());
-    let font = usvg::FontdbResolver::new(fonts);
+    let font = usvg::FontdbResolver::new(|| Arc::clone(&FONTS));
     let resolvers = usvg::Resolvers {
         font: &font,
         ..usvg::Resolvers::default()
     };
     let options = usvg::Options::default();
     let tree = usvg::Tree::from_str(svg, &options, &resolvers).map_err(|error| draw(&error))?;
-    let scale = PNG_WIDTH / tree.size().width();
+    let scale = width / tree.size().width();
     let height = (tree.size().height() * scale).round() as u32;
-    let mut image = tiny_skia::Pixmap::new(PNG_WIDTH as u32, height)
+    let mut image = tiny_skia::Pixmap::new(width as u32, height)
         .ok_or_else(|| draw(&"the image has no size"))?;
     let transform = tiny_skia::Transform::from_scale(scale, scale);
     resvg::render(&tree, transform, &mut image.as_mut());
-    image.encode_png().map_err(|error| draw(&error))
+    Ok(image)
 }
+
+/// Searching the system takes long, and a preview needs them again and again.
+static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| Arc::new(fonts()));
 
 /// Fonts of the system, and one that is always there.
 fn fonts() -> usvg::fontdb::Database {

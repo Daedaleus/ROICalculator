@@ -25,7 +25,7 @@ git config core.hooksPath .githooks
 | `mise run audit` | Known vulnerabilities in the dependencies |
 | `mise run build` | `check`, then the release build |
 | `mise run install` | `build`, then install: on Windows into `dist/` with a desktop shortcut (a running instance is restarted), elsewhere into the Cargo bin directory |
-| `mise run screenshot` | Save `docs/screenshot.png` with generated example data |
+| `mise run screenshot` | Save the images in `docs/` with generated example data |
 | `mise run changelog` | Preview of the next release notes |
 
 `cargo run` starts a debug build.

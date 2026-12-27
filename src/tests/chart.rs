@@ -18,8 +18,10 @@ struct Page {
 
 impl Page {
     fn new() -> Self {
+        let ctx = Context::default();
+        theme::install(&ctx);
         let mut page = Self {
-            ctx: Context::default(),
+            ctx,
             chart: Chart::new(&measurement(), &BTreeSet::new()),
             rows: rows(60, 80),
             placing: None,
@@ -43,9 +45,19 @@ impl Page {
         let mut event = None;
         let output = self.ctx.run_ui(input, |ui| {
             let applications = [(APPLICATION, self.rows)];
-            event = self
-                .chart
-                .show(ui, &applications, LAST_ROW, None, self.placing);
+            let view = View {
+                applications: &applications,
+                names: &["Substance A".to_owned()],
+                last_row: LAST_ROW,
+                focused: None,
+                placing: self.placing,
+                visible: Visible {
+                    others: true,
+                    mean: true,
+                },
+                height: 300.0,
+            };
+            event = self.chart.show(ui, &view);
         });
         let cursor = output.platform_output.cursor_icon;
         output.drop_without_applying_deltas();
@@ -173,4 +185,20 @@ fn a_click_near_the_line_finds_the_peak() {
     assert_eq!(click(76.0, 19.0), peak(75), "next to the peak");
     assert_eq!(click(65.0, 10.0), None, "too far below");
     assert_eq!(click(50.0, 10.0), None, "outside of the application");
+}
+
+#[test]
+fn sparklines_keep_every_peak_and_flatten_noise() {
+    let height = |sparkline: &Sparkline| {
+        let ys = sparkline.0.iter().map(|point| point.y);
+        1.0 - ys.fold(1.0, f32::min)
+    };
+    let peak = Sparkline::new(&roi(1, &values(1000, &[(503, 30.0)])));
+    assert!(peak.0.len() <= Sparkline::POINTS);
+    assert_eq!(height(&peak), 1.0, "a single row is enough");
+    assert!(peak.0.iter().all(|point| (0.0..=1.0).contains(&point.x)));
+
+    let noise = Sparkline::new(&roi(1, &values(1000, &[(503, 10.3)])));
+    assert!(height(&noise) < 0.2, "{}", height(&noise));
+    assert!(Sparkline::new(&roi(1, &[])).0.is_empty());
 }

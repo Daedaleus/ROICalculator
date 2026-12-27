@@ -24,18 +24,34 @@ fn extension_chooses_the_format() {
     ));
 }
 
+#[test]
+fn preview_has_the_shape_of_the_saved_image() {
+    let trace = Trace::mean(&measurement(), &report()).unwrap();
+    let style = Style {
+        axes: true,
+        scale_bar: None,
+    };
+    let preview = preview(&trace, style).unwrap();
+    assert_eq!(preview.rgba.len(), 4 * preview.width * preview.height);
+    let saved = image::load_from_memory(&saved("graph.png").unwrap()).unwrap();
+    let shape = |width: f64, height: f64| width / height;
+    let saved = shape(saved.width().into(), saved.height().into());
+    assert!((shape(preview.width as f64, preview.height as f64) - saved).abs() < 0.01);
+    assert!(preview.rgba.chunks(4).all(|pixel| pixel[3] == 255));
+}
+
 /// Without a font all texts would be missing in the image.
 #[test]
 fn texts_are_drawn_without_fonts_of_the_system() {
     let text = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"90\" height=\"30\">\
                 <text y=\"20\" font-family=\"Missing, sans-serif\">ΔF/F0</text></svg>";
-    let image = image::load_from_memory(&png(text).unwrap()).unwrap();
-    assert!(image.to_rgba8().pixels().any(|pixel| pixel.0[3] > 0));
+    let image = pixels(text, 90.0).unwrap();
+    assert!(image.pixels().iter().any(|pixel| pixel.alpha() > 0));
 }
 
 #[test]
 fn errors_are_reported() {
-    assert!(matches!(png("no svg"), Err(FigureError::Draw(_))));
+    assert!(matches!(pixels("no svg", 90.0), Err(FigureError::Draw(_))));
     assert!(matches!(
         saved("missing/graph.svg"),
         Err(FigureError::Io(_))
