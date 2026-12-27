@@ -126,7 +126,7 @@ In addition `norm Amp` always uses the base right before the application.
 
 ## Installation
 
-Releases (once published) are on the
+Releases are on the
 [releases page](https://github.com/Daedaleus/ROICalculator/releases) with
 checksums and a signed build provenance attestation:
 
