@@ -89,6 +89,10 @@ The sheet `Results` has one row per ROI and for each application the columns
 sheet `Applications` lists the rows used, the means, the limit for no response, the ROIs that were
 left out and the peaks corrected by hand, which are also coloured in `Results`.
 
+*Add to results file* puts a further measurement below the others in a file
+exported before. Its applications must have the same names and order. Own notes
+and formats in the file stay; a measurement that is already in it is refused.
+
 ## Installation
 
 Releases (once published) are on the

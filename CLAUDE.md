@@ -29,7 +29,7 @@ point inwards: `app` > `workbook` > `evaluation`.
 | Module | Purpose |
 |---|---|
 | `evaluation/` | Domain logic without files or interface: `rows` (range of an application), `roi` (baseline, peak, amplitude), `area` (area of a peak, like OriginPro), `measurement` (all ROIs and times of a table), `correction` (peaks corrected by hand), `report` (all ROIs and applications) |
-| `workbook/` | Excel: `read` (measurement table), `biff2` (Excel 2 files, which calamine cannot read), `write` (results) |
+| `workbook/` | Excel: `read` (measurement table), `biff2` (Excel 2 files, which calamine cannot read), `write` (results as new file), `append` (results added to a file), `layout` (cells of both) |
 | `present` | Display texts for results and errors |
 | `settings`, `saved`, `i18n` | Stored settings and evaluations (both versioned), languages and `tr!` |
 | `app/` | Interface after Atomic Design: `theme` (tokens), `atoms`, `molecules`, `organisms`; `chart` (signal over time), `state`, `worker` (background thread), `example` (generated data), `screenshot`. egui only here |

@@ -74,6 +74,12 @@ fn file_errors() {
     assert!(read_error(&ReadError::NoSheet).contains("keine ROIs"));
     assert!(read_error(&ReadError::Excel(cause().into())).contains("disk full"));
     assert!(read_error(&ReadError::Io(cause())).contains("disk full"));
+    assert!(write_error(&WriteError::OtherColumns).contains("dieselben Applikationen"));
+    let measurement = "experiment 1".to_owned();
+    let contained = WriteError::AlreadyContained { measurement };
+    assert!(write_error(&contained).contains("experiment 1"));
+    let unreadable = umya_spreadsheet::XlsxError::Io(cause());
+    assert!(write_error(&WriteError::Extend(unreadable)).contains("disk full"));
     assert!(write_error(&WriteError::OverwritesInput).contains("nicht überschreiben"));
     assert!(write_error(&WriteError::Io(cause())).contains("disk full"));
     let excel = rust_xlsxwriter::XlsxError::ParameterError("bad".into());

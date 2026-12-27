@@ -1,0 +1,235 @@
+//! Cells of the two sheets with results, independent of the library that
+//! writes them: a new file and an extended one must look the same.
+//!
+//! - results: one row per ROI, for each application baseline, peak,
+//!   amplitude and area side by side – the layout in which users collect the
+//!   results of several measurements below each other; peaks corrected by hand
+//!   are coloured
+//! - applications: per measurement the rows used, means, limit for no
+//!   response, ROIs left out and corrections by hand
+//!
+//! Amplitudes are Excel formulas, so that every number can be traced. Names of
+//! sheets and columns are part of the file format and therefore do not depend
+//! on the interface language.
+
+use std::ops::RangeInclusive;
+
+use rust_xlsxwriter::utility::row_col_to_cell;
+
+use crate::evaluation::{Application, Correction, Report};
+
+pub const RESULTS_SHEET: &str = "Results";
+pub const APPLICATIONS_SHEET: &str = "Applications";
+/// First row with results: below names of applications and headings.
+pub const FIRST_RESULT_ROW: u32 = 2;
+/// Background of peaks corrected by hand.
+pub const CORRECTED_COLOR: u32 = 0xFFE3C2;
+pub const NUMBER_FORMAT: &str = "0.0";
+
+const MEASUREMENT_HEADER: &str = "Measurement";
+const ROIS_HEADER: &str = "ROIs";
+pub const RESULT_HEADERS: [&str; 4] = ["Base", "Peak", "norm Amp", "AUC"];
+/// Column of the ROI numbers, after the measurement.
+const ROI_COLUMN: u16 = 1;
+const FIRST_APPLICATION_COLUMN: u16 = 2;
+
+pub const APPLICATIONS_HEADER: [&str; 7] = [
+    "Application",
+    "Start",
+    "End",
+    "Base Rows",
+    "Peak Rows",
+    "Mean norm Amp",
+    "Mean AUC",
+];
+pub const RESPONSE_LIMIT_LABEL: &str = "No response below (% of Base)";
+const EXCLUDED_LABEL: &str = "Excluded ROIs";
+pub const CORRECTIONS_HEADER: [&str; 3] = ["Corrected by hand", "ROI", "Peak Row"];
+pub const NO_RESPONSE: &str = "no response";
+
+/// Content of a cell at a position counted from 0.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Cell {
+    pub row: u32,
+    pub column: u16,
+    pub content: Content,
+    pub look: Look,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Content {
+    Text(String),
+    Number(f64),
+    /// Without `=`; the result is for programs that do not calculate
+    /// themselves.
+    Formula {
+        text: String,
+        result: f64,
+    },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Look {
+    Plain,
+    Heading,
+    /// Fixed number of decimals.
+    Value,
+    /// Value the user corrected.
+    Corrected,
+}
+
+fn cell(row: u32, column: u16, content: Content, look: Look) -> Cell {
+    Cell {
+        row,
+        column,
+        content,
+        look,
+    }
+}
+
+fn text(row: u32, column: u16, text: impl Into<String>, look: Look) -> Cell {
+    cell(row, column, Content::Text(text.into()), look)
+}
+
+fn number(row: u32, column: u16, number: f64, look: Look) -> Cell {
+    cell(row, column, Content::Number(number), look)
+}
+
+/// Columns of an application, baseline first.
+pub fn application_columns(index: usize) -> RangeInclusive<u16> {
+    let count = RESULT_HEADERS.len();
+    let first = FIRST_APPLICATION_COLUMN + (index * count) as u16;
+    first..=first + count as u16 - 1
+}
+
+/// Both rows above the results. The name of an application is in the first of
+/// its columns.
+pub fn result_headings(report: &Report) -> Vec<Cell> {
+    let mut cells = vec![
+        text(0, 0, MEASUREMENT_HEADER, Look::Heading),
+        text(0, ROI_COLUMN, ROIS_HEADER, Look::Heading),
+    ];
+    for (index, application) in report.applications.iter().enumerate() {
+        let columns = application_columns(index);
+        let title = application_title(&application.application);
+        cells.push(text(0, *columns.start(), title, Look::Heading));
+        let headers = columns.zip(RESULT_HEADERS);
+        cells.extend(headers.map(|(column, header)| text(1, column, header, Look::Heading)));
+    }
+    cells
+}
+
+/// One row per ROI, starting at `first_row`.
+pub fn result_rows(report: &Report, measurement: &str, first_row: u32) -> Vec<Cell> {
+    let mut cells = vec![text(first_row, 0, measurement, Look::Plain)];
+    let rois = (first_row..).zip(&report.rois);
+    cells.extend(rois.map(|(row, roi)| number(row, ROI_COLUMN, roi.0 as f64, Look::Plain)));
+    for (index, application) in report.applications.iter().enumerate() {
+        let base_column = *application_columns(index).start();
+        for (row, result) in (first_row..).zip(&application.results) {
+            let look = match result.correction {
+                Some(_) => Look::Corrected,
+                None => Look::Value,
+            };
+            cells.push(number(row, base_column, result.baseline, Look::Value));
+            cells.push(number(row, base_column + 1, result.peak, look));
+            let base = row_col_to_cell(row, base_column);
+            let peak = row_col_to_cell(row, base_column + 1);
+            let amplitude = Content::Formula {
+                text: format!("100*({peak}-{base})/{base}"),
+                result: result.amplitude,
+            };
+            cells.push(cell(row, base_column + 2, amplitude, Look::Value));
+            if let Some(auc) = result.auc() {
+                cells.push(number(row, base_column + 3, auc, Look::Value));
+            }
+        }
+    }
+    cells
+}
+
+/// Everything about the evaluation of one measurement, starting at
+/// `first_row`. Its results start at `first_result_row` of `results_sheet`.
+pub fn application_rows(
+    report: &Report,
+    measurement: &str,
+    first_row: u32,
+    results_sheet: &str,
+    first_result_row: u32,
+) -> Vec<Cell> {
+    let mut cells = vec![
+        text(first_row, 0, MEASUREMENT_HEADER, Look::Heading),
+        text(first_row, 1, measurement, Look::Plain),
+    ];
+    let headings = |row: u32, headings: &[&str]| -> Vec<Cell> {
+        let headings = (0..).zip(headings);
+        headings
+            .map(|(column, heading)| text(row, column, *heading, Look::Heading))
+            .collect()
+    };
+    let mut row = first_row + 1;
+    cells.extend(headings(row, &APPLICATIONS_HEADER));
+
+    let last_result_row = first_result_row + report.rois.len() as u32 - 1;
+    // Quotes inside of a sheet name are doubled.
+    let sheet = results_sheet.replace('\'', "''");
+    let average = |column: u16, result: f64| {
+        let first = row_col_to_cell(first_result_row, column);
+        let last = row_col_to_cell(last_result_row, column);
+        let text = format!("AVERAGE('{sheet}'!{first}:{last})");
+        Content::Formula { text, result }
+    };
+    for (index, result) in report.applications.iter().enumerate() {
+        row += 1;
+        let rows = result.application.rows;
+        let base_column = *application_columns(index).start();
+        let title = application_title(&result.application);
+        cells.push(text(row, 0, title, Look::Plain));
+        cells.push(number(row, 1, rows.start() as f64, Look::Plain));
+        cells.push(number(row, 2, rows.end() as f64, Look::Plain));
+        cells.push(text(row, 3, row_span(&rows.baseline()), Look::Plain));
+        cells.push(text(row, 4, row_span(&rows.peak()), Look::Plain));
+        let amplitude = average(base_column + 2, result.mean_amplitude);
+        cells.push(cell(row, 5, amplitude, Look::Value));
+        if let Some(auc) = result.mean_auc {
+            let auc = average(base_column + 3, auc);
+            cells.push(cell(row, 6, auc, Look::Value));
+        }
+    }
+
+    // Below the table, each after an empty row.
+    row += 2;
+    cells.push(text(row, 0, RESPONSE_LIMIT_LABEL, Look::Heading));
+    cells.push(number(row, 1, report.response_limit, Look::Value));
+    if !report.excluded.is_empty() {
+        row += 2;
+        let numbers: Vec<String> = report.excluded.iter().map(|r| r.0.to_string()).collect();
+        cells.push(text(row, 0, EXCLUDED_LABEL, Look::Heading));
+        cells.push(text(row, 1, numbers.join(", "), Look::Plain));
+    }
+    if report.corrected().next().is_some() {
+        row += 2;
+        cells.extend(headings(row, &CORRECTIONS_HEADER));
+    }
+    for (application, roi, result) in report.corrected() {
+        row += 1;
+        cells.push(text(row, 0, application_title(application), Look::Plain));
+        cells.push(number(row, 1, roi.0 as f64, Look::Plain));
+        cells.push(match result.correction {
+            Some(Correction::Peak(peak_row)) => number(row, 2, peak_row as f64, Look::Plain),
+            _ => text(row, 2, NO_RESPONSE, Look::Plain),
+        });
+    }
+    cells
+}
+
+fn application_title(application: &Application) -> String {
+    match application.name.trim() {
+        "" => format!("Application {}", application.number.0),
+        name => name.to_owned(),
+    }
+}
+
+fn row_span(rows: &RangeInclusive<usize>) -> String {
+    format!("{}-{}", rows.start(), rows.end())
+}

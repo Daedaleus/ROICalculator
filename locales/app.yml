@@ -53,6 +53,9 @@ correction.automatic:
 correction.no_response:
   de: "Keine Reaktion"
   en: "No response"
+error.already_contained:
+  de: "Die Datei enthält „%{measurement}“ schon. Lösche dort zuerst die alten Zeilen, um sie zu ersetzen."
+  en: "The file already contains “%{measurement}”. Delete the old rows there first to replace them."
 error.baseline_too_short:
   de: "Der Start muss mindestens Zeile %{first} sein, davor liegen %{rows} Zeilen für die Base."
   en: "The start must be at least row %{first}: %{rows} rows before it are needed for the base."
@@ -65,6 +68,9 @@ error.dialog:
 error.end_before_start:
   de: "Das Ende darf nicht vor dem Start liegen."
   en: "The end must not be before the start."
+error.extend:
+  de: "Die Ergebnisdatei konnte nicht gelesen oder geändert werden: %{cause}"
+  en: "The results file could not be read or changed: %{cause}"
 error.in_application:
   de: "Applikation %{application}: %{reason}"
   en: "Application %{application}: %{reason}"
@@ -86,6 +92,9 @@ error.no_included_rois:
 error.no_rois:
   de: "Die Datei enthält keine ROIs. Erwartet werden Werte ab Spalte C und Zeile 2."
   en: "The file contains no ROIs. Values are expected from column C and row 2."
+error.other_columns:
+  de: "Die Datei passt nicht: Sie muss mit diesem Programm exportiert sein und dieselben Applikationen mit denselben Namen haben."
+  en: "The file does not fit: it has to be exported by this program and have the same applications with the same names."
 error.overwrites_input:
   de: "Die Ergebnisse dürfen die geladene Datei nicht überschreiben."
   en: "The results must not overwrite the loaded file."
@@ -146,6 +155,12 @@ input.rois:
 input.start:
   de: "Startzeile:"
   en: "Start row:"
+results.append:
+  de: "An Ergebnisdatei anhängen"
+  en: "Add to results file"
+results.append_help:
+  de: "Ergänzt eine früher exportierte Datei mit denselben Applikationen um diese Messung."
+  en: "Adds this measurement to a file exported before with the same applications."
 results.application:
   de: "%{application} (Zeilen %{start}–%{end}): mittlere Amplitude %{amplitude} %"
   en: "%{application} (rows %{start}–%{end}): mean amplitude %{amplitude} %"
