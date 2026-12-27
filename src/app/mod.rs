@@ -21,8 +21,8 @@ mod worker;
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
+use eframe::egui;
 use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup};
-use eframe::{egui, wgpu};
 use native_dialog::DialogBuilder;
 
 use crate::evaluation::{RoiNumber, Trace};
@@ -48,9 +48,9 @@ const ICON: &[u8] = include_bytes!("../../assets/icon.png");
 
 /// Opens the window; with `screenshot` only to save an image of it.
 ///
-/// Uses only DirectX 12 on Windows, and everything else only if that fails:
-/// merely loading the Vulkan driver crashes the program on some computers with
-/// Intel graphics. The variable `WGPU_BACKEND` overrides the choice.
+/// Uses only DirectX 12 on Windows, and OpenGL only if that fails: preparing
+/// both takes longer. The variable `WGPU_BACKEND` overrides the choice. Vulkan is
+/// not even built in there (see `Cargo.toml`).
 pub fn run(screenshot: Option<PathBuf>) -> eframe::Result {
     if !cfg!(windows) || wgpu::Backends::from_env().is_some() {
         return open_window(screenshot, WgpuConfiguration::default(), &Cell::new(false));
@@ -62,7 +62,7 @@ pub fn run(screenshot: Option<PathBuf>) -> eframe::Result {
     let started = Cell::new(false);
     match open_window(screenshot.clone(), preferred, &started) {
         Err(eframe::Error::Wgpu(error)) if !started.get() => {
-            log::warn!("DirectX 12 is not available, trying the others: {error}");
+            log::warn!("DirectX 12 is not available, trying OpenGL: {error}");
             open_window(screenshot, WgpuConfiguration::default(), &started)
         }
         result => result,
