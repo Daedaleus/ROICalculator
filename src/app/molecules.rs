@@ -4,7 +4,7 @@ use eframe::egui::{Button, ComboBox, DragValue, Ui};
 
 use super::state::{Focus, Loaded};
 use super::{atoms, theme};
-use crate::evaluation::{Application, ApplicationNumber, Correction, RoiNumber, RoiResult};
+use crate::evaluation::{Application, ApplicationNumber, Correction, Labels, RoiNumber, RoiResult};
 use crate::i18n::{Language, Locale};
 use crate::saved::ApplicationInput;
 use crate::{present, tr};
@@ -59,6 +59,17 @@ pub fn application(
     } else {
         (name || start || end).then_some(ApplicationChange::Edited)
     }
+}
+
+/// Animal and slice of the measurement.
+pub fn labels(ui: &mut Ui, labels: &mut Labels) {
+    let width = theme::LABEL_INPUT_WIDTH;
+    ui.horizontal(|ui| {
+        atoms::text_input(ui, tr!("input.animal"), &mut labels.animal, width);
+        atoms::text_input(ui, tr!("input.slice"), &mut labels.slice, width);
+    })
+    .response
+    .on_hover_text(tr!("input.labels_help"));
 }
 
 /// Limit below which a ROI does not react; returns the new one after a change.

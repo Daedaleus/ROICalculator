@@ -23,6 +23,7 @@ fn loads_and_exports_in_the_background() {
 
     worker.submit(Job::Export {
         report: report(),
+        labels: Labels::default(),
         input,
         output: output.clone(),
     });
@@ -34,6 +35,7 @@ fn loads_and_exports_in_the_background() {
 
     worker.submit(Job::Append {
         report: report(),
+        labels: Labels::default(),
         input: directory.path().join("other.xlsx"),
         output: output.clone(),
     });

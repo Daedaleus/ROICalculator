@@ -6,8 +6,8 @@ use std::path::PathBuf;
 use super::chart::Chart;
 use super::worker::Message;
 use crate::evaluation::{
-    Application, ApplicationNumber, Correction, Corrections, EvaluationError, Measurement, Report,
-    Roi, RoiNumber, RoiResult, RowRange, RowRangeError, evaluate,
+    Application, ApplicationNumber, Correction, Corrections, EvaluationError, Labels, Measurement,
+    Report, Roi, RoiNumber, RoiResult, RowRange, RowRangeError, evaluate,
 };
 use crate::saved::{ApplicationInput, SavedEvaluation, SavedEvaluations};
 use crate::settings::Settings;
@@ -65,6 +65,7 @@ pub struct Loaded {
     pub measurement: Measurement,
     pub excluded: BTreeSet<RoiNumber>,
     pub corrections: Corrections,
+    pub labels: Labels,
     /// The inputs come from an earlier evaluation.
     pub restored: bool,
     /// ROI that stands out in the chart; may be an excluded one.
@@ -83,6 +84,7 @@ impl Loaded {
             measurement,
             excluded: saved.excluded,
             corrections: saved.corrections,
+            labels: saved.labels,
             restored,
             focused: None,
             chart,
@@ -158,6 +160,10 @@ impl State {
         self.loaded.as_ref()
     }
 
+    pub fn labels_mut(&mut self) -> Option<&mut Labels> {
+        self.loaded.as_mut().map(|loaded| &mut loaded.labels)
+    }
+
     pub fn inputs(&self) -> &[ApplicationInput] {
         &self.inputs
     }
@@ -206,6 +212,7 @@ impl State {
                 applications: self.inputs.clone(),
                 excluded: loaded.excluded.clone(),
                 corrections: loaded.corrections.clone(),
+                labels: loaded.labels.clone(),
             };
             self.saved
                 .store(loaded.measurement.fingerprint(), evaluation);
@@ -218,6 +225,7 @@ impl State {
         self.placing = None;
         if let Some(loaded) = &mut self.loaded {
             loaded.corrections = Corrections::default();
+            loaded.labels = Labels::default();
             loaded.restored = false;
         }
         self.include_all(true);

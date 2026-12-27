@@ -5,7 +5,9 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use super::{Corrections, Measurement, Roi, RoiError, RoiNumber, RoiResult, RowRange, TimeAxis};
+use super::{
+    Corrections, Measurement, Roi, RoiError, RoiNumber, RoiResult, RowRange, Statistics, TimeAxis,
+};
 
 /// Number of an application, counted from 1 in the order of the inputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -41,6 +43,18 @@ pub struct ApplicationReport {
     pub mean_auc: Option<f64>,
     /// One result per ROI, in the order of [`Report::rois`].
     pub results: Vec<RoiResult>,
+}
+
+impl ApplicationReport {
+    /// Amplitudes of all ROIs; no response counts as 0.
+    pub fn amplitudes(&self) -> Option<Statistics> {
+        let amplitudes: Vec<f64> = self.results.iter().map(|r| r.amplitude).collect();
+        Statistics::of(&amplitudes)
+    }
+
+    pub fn responding(&self) -> usize {
+        self.results.iter().filter(|r| r.amplitude > 0.0).count()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]

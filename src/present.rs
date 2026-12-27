@@ -136,10 +136,23 @@ pub fn application_result(report: &ApplicationReport) -> String {
         end = report.application.rows.end(),
         amplitude = report.mean_amplitude : {:.1}
     );
-    match report.mean_auc {
+    let error = report
+        .amplitudes()
+        .and_then(|amplitudes| amplitudes.error());
+    let text = match error {
+        Some(error) => tr!("results.with_error", result = text, error = error : {:.1}),
+        None => text,
+    };
+    let text = match report.mean_auc {
         Some(auc) => tr!("results.with_auc", result = text, auc = auc : {:.0}),
         None => text,
-    }
+    };
+    tr!(
+        "results.with_responding",
+        result = text,
+        responding = report.responding(),
+        rois = report.results.len()
+    )
 }
 
 #[cfg(test)]

@@ -157,6 +157,7 @@ impl RoiCalculator {
             return;
         };
         let input = loaded.file.clone();
+        let labels = loaded.labels.clone();
         let report = report.clone();
         let name = input.file_stem().unwrap_or_default().to_string_lossy();
         let file_name = format!("{name}{EXPORT_SUFFIX}.{}", workbook::EXPORT_EXTENSION);
@@ -169,6 +170,7 @@ impl RoiCalculator {
         match choice {
             Ok(Some(output)) => self.submit(Job::Export {
                 report,
+                labels,
                 input,
                 output,
             }),
@@ -182,6 +184,7 @@ impl RoiCalculator {
             return;
         };
         let input = loaded.file.clone();
+        let labels = loaded.labels.clone();
         let report = report.clone();
         let choice = DialogBuilder::file()
             .set_title(tr!("results.append"))
@@ -191,6 +194,7 @@ impl RoiCalculator {
         match choice {
             Ok(Some(output)) => self.submit(Job::Append {
                 report,
+                labels,
                 input,
                 output,
             }),

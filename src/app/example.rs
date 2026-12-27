@@ -20,6 +20,10 @@ pub fn state() -> State {
         input.start = start.to_string();
         input.end = end.to_string();
     }
+    if let Some(labels) = state.labels_mut() {
+        labels.animal = "M1".to_owned();
+        labels.slice = "2".to_owned();
+    }
     state.toggle_roi(RoiNumber(1));
     state.focus(Focus::Roi(RoiNumber(9)));
     state.evaluate();

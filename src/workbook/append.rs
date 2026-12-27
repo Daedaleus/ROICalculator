@@ -3,16 +3,25 @@
 
 use std::path::Path;
 
-use umya_spreadsheet::{Worksheet, reader, writer};
+use umya_spreadsheet::{Workbook, Worksheet, reader, writer};
 
 use super::layout::{self, Cell, Content, Look};
+use super::summary::{Block, SUMMARY_SHEET, Values, summary_cells};
 use super::write::{WriteError, is_same_file, measurement_name};
-use crate::evaluation::Report;
+use crate::evaluation::{Labels, Report};
+
+/// Width of the names of applications in a new summary.
+const SUMMARY_WIDTH: f64 = 22.0;
 
 /// Adds the report below the results in `path`, a file saved by
 /// [`super::write_report`] with the same applications. `input` is the file with
 /// the measured values.
-pub fn append_report(report: &Report, input: &Path, path: &Path) -> Result<(), WriteError> {
+pub fn append_report(
+    report: &Report,
+    labels: &Labels,
+    input: &Path,
+    path: &Path,
+) -> Result<(), WriteError> {
     if is_same_file(input, path) {
         return Err(WriteError::OverwritesInput);
     }
@@ -50,18 +59,106 @@ pub fn append_report(report: &Report, input: &Path, path: &Path) -> Result<(), W
     let rows = layout::application_rows(
         report,
         &measurement,
+        labels,
         first_row,
         &results_name,
         first_result_row,
     );
     write_cells(applications, &rows);
 
+    update_summary(&mut workbook, report, index)?;
     save(&workbook, path)
+}
+
+/// Calculates the summary again from all measurements in the file. Cells of the
+/// user beside it stay.
+fn update_summary(
+    workbook: &mut Workbook,
+    report: &Report,
+    results_index: usize,
+) -> Result<(), WriteError> {
+    let titles = layout::application_titles(report);
+    let results = workbook.sheet(results_index)?;
+    let applications = workbook.sheet_by_name(layout::APPLICATIONS_SHEET)?;
+    let blocks = blocks(results, applications, titles.len());
+    let cells = summary_cells(&titles, &blocks, results.name());
+
+    if workbook.sheet_by_name(SUMMARY_SHEET).is_err() {
+        let summary = workbook.new_sheet(SUMMARY_SHEET)?;
+        summary.column_dimension_mut("A").set_width(SUMMARY_WIDTH);
+    }
+    let summary = workbook.sheet_by_name_mut(SUMMARY_SHEET)?;
+    let last_column = cells.iter().map(|cell| cell.column).max().unwrap_or(0);
+    let old = summary.cells().into_iter().map(|cell| cell.coordinate());
+    let old: Vec<(u32, u32)> = old
+        .map(|coordinate| (coordinate.col_num(), coordinate.row_num()))
+        .filter(|(column, _)| *column <= u32::from(last_column) + 1)
+        .collect();
+    for position in old {
+        summary.remove_cell(position);
+    }
+    write_cells(summary, &cells);
+    Ok(())
+}
+
+/// Finds the measurements in the sheet with results again: a name in the first
+/// column and all following rows with the number of a ROI.
+fn blocks(results: &Worksheet, applications: &Worksheet, count: usize) -> Vec<Block> {
+    let mut blocks: Vec<Block> = Vec::new();
+    let mut in_block = false;
+    let columns = layout::application_columns(count - 1);
+    for row in layout::FIRST_RESULT_ROW..next_row(results, *columns.end()) {
+        if parsed(results, row, layout::ROI_COLUMN).is_none() {
+            in_block = false;
+            continue;
+        }
+        let name = value(results, row, 0).trim().to_owned();
+        let continued = blocks.last().is_some_and(|block| block.measurement == name);
+        if !name.is_empty() && !(in_block && continued) {
+            blocks.push(Block {
+                labels: labels(applications, &name),
+                measurement: name,
+                first_row: row,
+                last_row: row,
+                applications: vec![Values::default(); count],
+            });
+            in_block = true;
+        }
+        let Some(block) = blocks.last_mut().filter(|_| in_block) else {
+            continue;
+        };
+        block.last_row = row;
+        for (index, values) in block.applications.iter_mut().enumerate() {
+            let base_column = *layout::application_columns(index).start();
+            // Not from the formula: its stored result may be missing.
+            let base = parsed(results, row, base_column);
+            let peak = parsed(results, row, base_column + 1);
+            if let Some((base, peak)) = base.zip(peak) {
+                values.amplitudes.push(100.0 * (peak - base) / base);
+            }
+            let auc = parsed(results, row, base_column + layout::AUC_OFFSET);
+            values.aucs.extend(auc);
+        }
+    }
+    blocks
+}
+
+/// Animal and slice of a measurement, as they are in the file now.
+fn labels(applications: &Worksheet, measurement: &str) -> Labels {
+    let mut rows = 0..next_row(applications, layout::SLICE_COLUMN);
+    let row = rows.find(|row| {
+        value(applications, *row, 0) == layout::MEASUREMENT_HEADER
+            && value(applications, *row, 1).trim() == measurement
+    });
+    row.map_or_else(Labels::default, |row| Labels {
+        animal: value(applications, row, layout::ANIMAL_COLUMN),
+        slice: value(applications, row, layout::SLICE_COLUMN),
+    })
 }
 
 /// Replaces the file only after the new one is complete: it may contain the
 /// results of many measurements.
-fn save(workbook: &umya_spreadsheet::Workbook, path: &Path) -> Result<(), WriteError> {
+fn save(workbook: &Workbook, path: &Path) -> Result<(), WriteError> {
     let mut content = Vec::new();
     writer::xlsx::write_writer(workbook, &mut content)?;
     let mut name = path.file_name().unwrap_or_default().to_owned();
@@ -118,6 +215,10 @@ fn position(row: u32, column: u16) -> (u32, u32) {
 
 fn value(sheet: &Worksheet, row: u32, column: u16) -> String {
     sheet.value(position(row, column))
+}
+
+fn parsed(sheet: &Worksheet, row: u32, column: u16) -> Option<f64> {
+    value(sheet, row, column).trim().parse().ok()
 }
 
 fn write_cells(sheet: &mut Worksheet, cells: &[Cell]) {

@@ -89,9 +89,23 @@ The sheet `Results` has one row per ROI and for each application the columns
 sheet `Applications` lists the rows used, the means, the limit for no response, the ROIs that were
 left out and the peaks corrected by hand, which are also coloured in `Results`.
 
+The sheet `Summary` has mean, standard deviation (SD), standard error (SEM) and
+the share of responding cells for each application, with three kinds of n:
+
+- **Cells:** every ROI counts.
+- **Slices:** mean of the cells of a slice, then statistics over the slices.
+- **Animals:** mean of the slices of an animal, then statistics over the animals.
+
+A cell without a response always counts as 0. Measurements with the same animal
+and slice belong together; without this information every measurement counts as
+its own slice, and the statistics over the animals stay empty.
+
 *Add to results file* puts a further measurement below the others in a file
 exported before. Its applications must have the same names and order. Own notes
 and formats in the file stay; a measurement that is already in it is refused.
+The summary is calculated again from all measurements in the file. Animal and
+slice can also be filled in later in the sheet `Applications`; the summary uses
+them with the next measurement added.
 
 ## Installation
 

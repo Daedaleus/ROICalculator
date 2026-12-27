@@ -11,7 +11,7 @@ const SECOND: &str = "folder/experiment 2.xls";
 fn collection() -> (tempfile::TempDir, PathBuf) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("results.xlsx");
-    write_report(&report(), Path::new(FIRST), &path).unwrap();
+    write_report(&report(), &Labels::default(), Path::new(FIRST), &path).unwrap();
     (directory, path)
 }
 
@@ -26,7 +26,13 @@ fn edit(path: &Path, change: impl FnOnce(&mut umya_spreadsheet::Workbook)) {
 fn measurements_are_below_each_other() {
     let (directory, path) = collection();
     let before = sheet_rows(&path, "Results");
-    append_report(&corrected_report(), Path::new(SECOND), &path).unwrap();
+    append_report(
+        &corrected_report(),
+        &Labels::default(),
+        Path::new(SECOND),
+        &path,
+    )
+    .unwrap();
 
     let results = sheet_rows(&path, "Results");
     assert_eq!(results[..4], before);
@@ -52,7 +58,13 @@ fn measurements_are_below_each_other() {
 #[test]
 fn looks_like_an_exported_file() {
     let (_directory, path) = collection();
-    append_report(&corrected_report(), Path::new(SECOND), &path).unwrap();
+    append_report(
+        &corrected_report(),
+        &Labels::default(),
+        Path::new(SECOND),
+        &path,
+    )
+    .unwrap();
     let workbook = reader::xlsx::read(&path).unwrap();
     let results = workbook.sheet_by_name("Results").unwrap();
     let format = |cell: &str| {
@@ -78,7 +90,7 @@ fn additions_of_the_user_stay() {
         results.cell_mut("N30").set_value_string("note");
         workbook.remove_sheet_by_name("Applications").unwrap();
     });
-    append_report(&report(), Path::new(SECOND), &path).unwrap();
+    append_report(&report(), &Labels::default(), Path::new(SECOND), &path).unwrap();
     let results = sheet_rows(&path, "Mia's results");
     assert_eq!(results[6][0], "checked");
     assert_eq!(results[7][0], "experiment 2");
@@ -91,7 +103,7 @@ fn additions_of_the_user_stay() {
 fn a_measurement_is_added_only_once() {
     let (_directory, path) = collection();
     let content = std::fs::read(&path).unwrap();
-    let error = append_report(&report(), Path::new(FIRST), &path).unwrap_err();
+    let error = append_report(&report(), &Labels::default(), Path::new(FIRST), &path).unwrap_err();
     assert!(matches!(error, WriteError::AlreadyContained { .. }));
     assert_eq!(std::fs::read(&path).unwrap(), content);
 }
@@ -100,7 +112,8 @@ fn a_measurement_is_added_only_once() {
 fn applications_have_to_be_the_same() {
     let rejected = |report: &Report| {
         let (_directory, path) = collection();
-        let error = append_report(report, Path::new(SECOND), &path).unwrap_err();
+        let error =
+            append_report(report, &Labels::default(), Path::new(SECOND), &path).unwrap_err();
         matches!(error, WriteError::OtherColumns)
     };
     let mut renamed = report();
@@ -113,18 +126,56 @@ fn applications_have_to_be_the_same() {
     let mut same = report();
     same.applications[0].application.name = " substance a ".into();
     let (_directory, path) = collection();
-    append_report(&same, Path::new(SECOND), &path).unwrap();
+    append_report(&same, &Labels::default(), Path::new(SECOND), &path).unwrap();
 }
 
 #[test]
 fn other_files_are_refused() {
     let (directory, path) = collection();
-    let error = append_report(&report(), &path, &path).unwrap_err();
+    let error = append_report(&report(), &Labels::default(), &path, &path).unwrap_err();
     assert!(matches!(error, WriteError::OverwritesInput));
 
     let text = directory.path().join("text.xlsx");
     std::fs::write(&text, "no Excel file").unwrap();
-    let error = append_report(&report(), Path::new(SECOND), &text).unwrap_err();
+    let error = append_report(&report(), &Labels::default(), Path::new(SECOND), &text).unwrap_err();
     assert!(matches!(error, WriteError::Extend(_)));
     assert_eq!(std::fs::read(&text).unwrap(), b"no Excel file");
+}
+
+#[test]
+fn summary_covers_all_measurements() {
+    let (_directory, path) = collection();
+    let labels = |animal: &str| Labels {
+        animal: animal.into(),
+        slice: "1".into(),
+    };
+    // The first animal is filled in later, in Excel.
+    edit(&path, |workbook| {
+        let applications = workbook.sheet_by_name_mut("Applications").unwrap();
+        applications.cell_mut("D1").set_value_string("M1");
+        let summary = workbook.sheet_by_name_mut("Summary").unwrap();
+        summary.cell_mut("M2").set_value_string("note");
+    });
+    append_report(&corrected_report(), &labels("M2"), Path::new(SECOND), &path).unwrap();
+
+    let summary = sheet_rows(&path, "Summary");
+    // Cells: 100, 300 and 100, 0; animals: 200 and 50.
+    assert_eq!(summary[1][..4], ["Substance A", "Cells", "4", "125"]);
+    assert_eq!(summary[1][9], "75");
+    assert_eq!(summary[3][1..4], ["Animals", "2", "125"]);
+    assert_eq!(summary[10][..4], ["M1", "experiment 1", "2", "200"]);
+    assert_eq!(summary[11][..4], ["M2", "1", "2", "50"]);
+    assert_eq!(summary[1][12], "note");
+    let formulas = sheet_formulas(&path, "Summary");
+    assert_eq!(formulas[0], "COUNT('Results'!E3:E4,'Results'!E5:E6)");
+}
+
+#[test]
+fn summary_is_added_to_files_without_one() {
+    let (_directory, path) = collection();
+    edit(&path, |workbook| {
+        workbook.remove_sheet_by_name("Summary").unwrap();
+    });
+    append_report(&report(), &Labels::default(), Path::new(SECOND), &path).unwrap();
+    assert_eq!(sheet_rows(&path, "Summary")[1][2], "4");
 }

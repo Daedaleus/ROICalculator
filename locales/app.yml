@@ -122,6 +122,9 @@ file.none:
 input.all_rois:
   de: "Alle"
   en: "All"
+input.animal:
+  de: "Tier:"
+  en: "Animal:"
 input.application_count:
   de: "Anzahl Applikationen"
   en: "Application count"
@@ -131,6 +134,9 @@ input.end:
 input.evaluate:
   de: "Auswerten"
   en: "Evaluate"
+input.labels_help:
+  de: "Für die Zusammenfassung im Export: Messungen mit gleichem Tier und Schnitt gehören zusammen."
+  en: "For the summary in the export: measurements with the same animal and slice belong together."
 input.name:
   de: "%{application} Name:"
   en: "%{application} Name:"
@@ -152,6 +158,9 @@ input.response_limit_help:
 input.rois:
   de: "ROIs (abgewählte werden nicht ausgewertet):"
   en: "ROIs (unselected ones are not evaluated):"
+input.slice:
+  de: "Schnitt:"
+  en: "Slice:"
 input.start:
   de: "Startzeile:"
   en: "Start row:"
@@ -188,6 +197,12 @@ results.with_auc:
 results.with_auc_rows:
   de: "%{result}, AUC %{auc} % · s (Fläche %{area}, Zeilen %{start}–%{end})"
   en: "%{result}, AUC %{auc} % · s (area %{area}, rows %{start}–%{end})"
+results.with_error:
+  de: "%{result} ± %{error} (SEM)"
+  en: "%{result} ± %{error} (SEM)"
+results.with_responding:
+  de: "%{result}, %{responding} von %{rois} ROIs reagieren"
+  en: "%{result}, %{responding} of %{rois} ROIs respond"
 saved.discard:
   de: "Verwerfen"
   en: "Discard"

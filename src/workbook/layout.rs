@@ -1,4 +1,4 @@
-//! Cells of the two sheets with results, independent of the library that
+//! Cells of the sheets with results (see also `summary`), independent of the library that
 //! writes them: a new file and an extended one must look the same.
 //!
 //! - results: one row per ROI, for each application baseline, peak,
@@ -16,7 +16,7 @@ use std::ops::RangeInclusive;
 
 use rust_xlsxwriter::utility::row_col_to_cell;
 
-use crate::evaluation::{Application, Correction, Report};
+use crate::evaluation::{Application, Correction, Labels, Report};
 
 pub const RESULTS_SHEET: &str = "Results";
 pub const APPLICATIONS_SHEET: &str = "Applications";
@@ -26,11 +26,14 @@ pub const FIRST_RESULT_ROW: u32 = 2;
 pub const CORRECTED_COLOR: u32 = 0xFFE3C2;
 pub const NUMBER_FORMAT: &str = "0.0";
 
-const MEASUREMENT_HEADER: &str = "Measurement";
+pub const MEASUREMENT_HEADER: &str = "Measurement";
 const ROIS_HEADER: &str = "ROIs";
 pub const RESULT_HEADERS: [&str; 4] = ["Base", "Peak", "norm Amp", "AUC"];
+/// Positions in [`RESULT_HEADERS`].
+pub const AMPLITUDE_OFFSET: u16 = 2;
+pub const AUC_OFFSET: u16 = 3;
 /// Column of the ROI numbers, after the measurement.
-const ROI_COLUMN: u16 = 1;
+pub const ROI_COLUMN: u16 = 1;
 const FIRST_APPLICATION_COLUMN: u16 = 2;
 
 pub const APPLICATIONS_HEADER: [&str; 7] = [
@@ -42,6 +45,9 @@ pub const APPLICATIONS_HEADER: [&str; 7] = [
     "Mean norm Amp",
     "Mean AUC",
 ];
+/// Columns of animal and slice, beside the name of the measurement.
+pub const ANIMAL_COLUMN: u16 = 3;
+pub const SLICE_COLUMN: u16 = 5;
 pub const RESPONSE_LIMIT_LABEL: &str = "No response below (% of Base)";
 const EXCLUDED_LABEL: &str = "Excluded ROIs";
 pub const CORRECTIONS_HEADER: [&str; 3] = ["Corrected by hand", "ROI", "Peak Row"];
@@ -78,7 +84,7 @@ pub enum Look {
     Corrected,
 }
 
-fn cell(row: u32, column: u16, content: Content, look: Look) -> Cell {
+pub(super) fn cell(row: u32, column: u16, content: Content, look: Look) -> Cell {
     Cell {
         row,
         column,
@@ -87,11 +93,11 @@ fn cell(row: u32, column: u16, content: Content, look: Look) -> Cell {
     }
 }
 
-fn text(row: u32, column: u16, text: impl Into<String>, look: Look) -> Cell {
+pub(super) fn text(row: u32, column: u16, text: impl Into<String>, look: Look) -> Cell {
     cell(row, column, Content::Text(text.into()), look)
 }
 
-fn number(row: u32, column: u16, number: f64, look: Look) -> Cell {
+pub(super) fn number(row: u32, column: u16, number: f64, look: Look) -> Cell {
     cell(row, column, Content::Number(number), look)
 }
 
@@ -139,9 +145,14 @@ pub fn result_rows(report: &Report, measurement: &str, first_row: u32) -> Vec<Ce
                 text: format!("100*({peak}-{base})/{base}"),
                 result: result.amplitude,
             };
-            cells.push(cell(row, base_column + 2, amplitude, Look::Value));
+            cells.push(cell(
+                row,
+                base_column + AMPLITUDE_OFFSET,
+                amplitude,
+                Look::Value,
+            ));
             if let Some(auc) = result.auc() {
-                cells.push(number(row, base_column + 3, auc, Look::Value));
+                cells.push(number(row, base_column + AUC_OFFSET, auc, Look::Value));
             }
         }
     }
@@ -153,6 +164,7 @@ pub fn result_rows(report: &Report, measurement: &str, first_row: u32) -> Vec<Ce
 pub fn application_rows(
     report: &Report,
     measurement: &str,
+    labels: &Labels,
     first_row: u32,
     results_sheet: &str,
     first_result_row: u32,
@@ -160,6 +172,11 @@ pub fn application_rows(
     let mut cells = vec![
         text(first_row, 0, MEASUREMENT_HEADER, Look::Heading),
         text(first_row, 1, measurement, Look::Plain),
+        // Also without content, so that they can be filled in later.
+        text(first_row, ANIMAL_COLUMN - 1, "Animal", Look::Heading),
+        text(first_row, ANIMAL_COLUMN, &labels.animal, Look::Plain),
+        text(first_row, SLICE_COLUMN - 1, "Slice", Look::Heading),
+        text(first_row, SLICE_COLUMN, &labels.slice, Look::Plain),
     ];
     let headings = |row: u32, headings: &[&str]| -> Vec<Cell> {
         let headings = (0..).zip(headings);
@@ -189,10 +206,10 @@ pub fn application_rows(
         cells.push(number(row, 2, rows.end() as f64, Look::Plain));
         cells.push(text(row, 3, row_span(&rows.baseline()), Look::Plain));
         cells.push(text(row, 4, row_span(&rows.peak()), Look::Plain));
-        let amplitude = average(base_column + 2, result.mean_amplitude);
+        let amplitude = average(base_column + AMPLITUDE_OFFSET, result.mean_amplitude);
         cells.push(cell(row, 5, amplitude, Look::Value));
         if let Some(auc) = result.mean_auc {
-            let auc = average(base_column + 3, auc);
+            let auc = average(base_column + AUC_OFFSET, auc);
             cells.push(cell(row, 6, auc, Look::Value));
         }
     }
@@ -221,6 +238,13 @@ pub fn application_rows(
         });
     }
     cells
+}
+
+pub fn application_titles(report: &Report) -> Vec<String> {
+    let applications = report.applications.iter();
+    applications
+        .map(|report| application_title(&report.application))
+        .collect()
 }
 
 fn application_title(application: &Application) -> String {
