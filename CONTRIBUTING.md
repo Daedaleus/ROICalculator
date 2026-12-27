@@ -8,7 +8,7 @@ and conventions are described in [CLAUDE.md](CLAUDE.md).
 ## Building
 
 Tools and tasks come from [mise](https://mise.jdx.dev) (`mise.toml`), the same
-on Windows, Linux and macOS and in CI. On Windows you also need the MSVC build
+on Windows and Linux and in CI. On Windows you also need the MSVC build
 tools; Linux needs the usual egui packages (see `.github/workflows/ci.yml`).
 
 ```
@@ -58,9 +58,8 @@ so the title becomes the commit message and follows the same format (checked by
 
 ## CI
 
-[ci.yml](.github/workflows/ci.yml) checks and builds on Windows and Linux, for
-pull requests also on macOS, measures the coverage and scans the programs for
-malware. [audit.yml](.github/workflows/audit.yml) checks the dependencies
+[ci.yml](.github/workflows/ci.yml) checks and builds on Windows and Linux,
+measures the coverage and scans the programs for malware. [audit.yml](.github/workflows/audit.yml) checks the dependencies
 weekly. Renovate proposes updates of crates, actions and `mise.toml`.
 
 ## Releasing

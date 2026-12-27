@@ -8,18 +8,45 @@ app.busy:
 app.title:
   de: "ROI Calculator"
   en: "ROI Calculator"
+application.unnamed:
+  de: "Applikation %{application}"
+  en: "Application %{application}"
+chart.base:
+  de: "Base"
+  en: "Base"
+chart.help:
+  de: "Dünn: einzelne ROIs (Name beim Darüberfahren). Blau: Mittelwert. Ziehen verschiebt, Strg + Mausrad zoomt, Doppelklick setzt zurück."
+  en: "Thin: single ROIs (hover for the name). Blue: mean. Drag to move, Ctrl + wheel to zoom, double-click to reset."
+chart.mean:
+  de: "Mittelwert"
+  en: "Mean"
+chart.peak:
+  de: "Peak"
+  en: "Peak"
+chart.point:
+  de: "%{name}\nZeile %{row}\n%{value}"
+  en: "%{name}\nRow %{row}\n%{value}"
+chart.roi:
+  de: "ROI %{roi}"
+  en: "ROI %{roi}"
+chart.rows:
+  de: "Zeile der Tabelle"
+  en: "Row of the table"
+chart.signal:
+  de: "Signal"
+  en: "Signal"
 error.baseline_too_short:
-  de: "Vor dem Start müssen mindestens %{frames} Frames für die Baseline liegen."
-  en: "At least %{frames} frames are needed before the start for the baseline."
+  de: "Der Start muss mindestens Zeile %{first} sein, davor liegen %{rows} Zeilen für die Base."
+  en: "The start must be at least row %{first}: %{rows} rows before it are needed for the base."
 error.beyond_data:
-  de: "Der Bereich geht über das Ende der Tabelle hinaus (%{available} Werte)."
-  en: "The range goes beyond the end of the table (%{available} values)."
+  de: "Die Tabelle endet schon in Zeile %{row}."
+  en: "The table already ends at row %{row}."
 error.dialog:
   de: "Der Dateidialog konnte nicht geöffnet werden: %{cause}"
   en: "Could not open the file dialog: %{cause}"
-error.empty_range:
-  de: "Das Ende muss nach dem Start liegen."
-  en: "The end must be after the start."
+error.end_before_start:
+  de: "Das Ende darf nicht vor dem Start liegen."
+  en: "The end must not be before the start."
 error.in_application:
   de: "Applikation %{application}: %{reason}"
   en: "Application %{application}: %{reason}"
@@ -27,17 +54,20 @@ error.in_roi:
   de: "Applikation %{application}, ROI %{roi}: %{reason}"
   en: "Application %{application}, ROI %{roi}: %{reason}"
 error.invalid_end:
-  de: "Das Ende muss eine ganze Zahl sein."
-  en: "The end must be a whole number."
+  de: "Das Ende muss eine Zeilennummer sein."
+  en: "The end must be a row number."
 error.invalid_start:
-  de: "Der Start muss eine ganze Zahl sein."
-  en: "The start must be a whole number."
+  de: "Der Start muss eine Zeilennummer sein."
+  en: "The start must be a row number."
 error.missing_value:
-  de: "In der Baseline fehlt ein Wert oder ist keine Zahl."
-  en: "A value of the baseline is missing or not a number."
+  de: "In Zeile %{row} fehlt ein Wert oder ist keine Zahl."
+  en: "The value in row %{row} is missing or not a number."
+error.no_included_rois:
+  de: "Es ist keine ROI ausgewählt."
+  en: "No ROI is selected."
 error.no_rois:
-  de: "Die Datei enthält keine ROIs. Erwartet werden Werte ab Spalte C und Zeile 5."
-  en: "The file contains no ROIs. Values are expected from column C and row 5."
+  de: "Die Datei enthält keine ROIs. Erwartet werden Werte ab Spalte C und Zeile 2."
+  en: "The file contains no ROIs. Values are expected from column C and row 2."
 error.overwrites_input:
   de: "Die Ergebnisse dürfen die geladene Datei nicht überschreiben."
   en: "The results must not overwrite the loaded file."
@@ -51,8 +81,8 @@ error.write_file:
   de: "Die Datei konnte nicht gespeichert werden: %{cause}"
   en: "Could not save the file: %{cause}"
 error.zero_baseline:
-  de: "Die Baseline ist 0, damit lässt sich nicht normalisieren."
-  en: "The baseline is 0, normalising is not possible."
+  de: "Die Base ist 0, damit lässt sich keine Amplitude berechnen."
+  en: "The base is 0, no amplitude can be calculated."
 file.excel:
   de: "Excel-Datei"
   en: "Excel file"
@@ -66,20 +96,26 @@ input.application_count:
   de: "Anzahl Applikationen"
   en: "Application count"
 input.end:
-  de: "%{application} Ende:"
-  en: "%{application} End:"
+  de: "Endzeile:"
+  en: "End row:"
 input.evaluate:
   de: "Auswerten"
   en: "Evaluate"
+input.name:
+  de: "%{application} Name:"
+  en: "%{application} Name:"
 input.reset:
   de: "Zurücksetzen"
   en: "Reset"
+input.rois:
+  de: "ROIs (abgewählte werden nicht ausgewertet):"
+  en: "ROIs (unselected ones are not evaluated):"
 input.start:
-  de: "%{application} Start:"
-  en: "%{application} Start:"
+  de: "Startzeile:"
+  en: "Start row:"
 results.application:
-  de: "Applikation %{application} (%{start}–%{end}): mittlere Amplitude %{amplitude}"
-  en: "Application %{application} (%{start}–%{end}): mean amplitude %{amplitude}"
+  de: "%{application} (Zeilen %{start}–%{end}): mittlere Amplitude %{amplitude} %"
+  en: "%{application} (rows %{start}–%{end}): mean amplitude %{amplitude} %"
 results.export:
   de: "Exportieren"
   en: "Export"
@@ -87,8 +123,8 @@ results.exported:
   de: "Gespeichert: %{file}"
   en: "Saved: %{file}"
 results.summary:
-  de: "Ausgewertete ROIs: %{rois}"
-  en: "Evaluated ROIs: %{rois}"
+  de: "Ausgewertete ROIs: %{rois}, ausgelassen: %{excluded}"
+  en: "Evaluated ROIs: %{rois}, left out: %{excluded}"
 settings.language:
   de: "Sprache"
   en: "Language"

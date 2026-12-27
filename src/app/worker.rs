@@ -1,21 +1,18 @@
 //! One background thread for everything that touches files, so that the
 //! interface never blocks. Results come back as [`Message`].
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::JoinHandle;
 
 use eframe::egui;
 
 use super::state::Failure;
-use crate::evaluation::{FrameRange, Report, evaluate};
+use crate::evaluation::{Measurement, Report};
 use crate::workbook;
 
 pub enum Job {
-    Evaluate {
-        path: PathBuf,
-        applications: Vec<FrameRange>,
-    },
+    Load(PathBuf),
     Export {
         report: Report,
         input: PathBuf,
@@ -24,7 +21,7 @@ pub enum Job {
 }
 
 pub enum Message {
-    Evaluated(Result<Report, Failure>),
+    Loaded(Result<(PathBuf, Measurement), Failure>),
     Exported(Result<PathBuf, Failure>),
 }
 
@@ -81,8 +78,13 @@ impl Drop for RepaintOnDrop {
 
 fn run(job: Job) -> Message {
     match job {
-        Job::Evaluate { path, applications } => {
-            Message::Evaluated(evaluate_file(&path, &applications))
+        Job::Load(path) => {
+            let measurement = workbook::read_measurement(&path);
+            Message::Loaded(
+                measurement
+                    .map(|measurement| (path, measurement))
+                    .map_err(Failure::Read),
+            )
         }
         Job::Export {
             report,
@@ -93,11 +95,6 @@ fn run(job: Job) -> Message {
             Message::Exported(written.map(|()| output).map_err(Failure::Write))
         }
     }
-}
-
-fn evaluate_file(path: &Path, applications: &[FrameRange]) -> Result<Report, Failure> {
-    let rois = workbook::read_rois(path).map_err(Failure::Read)?;
-    evaluate(&rois, applications).map_err(Failure::Evaluation)
 }
 
 #[cfg(test)]

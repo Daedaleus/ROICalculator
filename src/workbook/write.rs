@@ -1,28 +1,46 @@
-//! Writes a report as Excel file with two sheets: all results per ROI and the
-//! mean amplitude per application.
+//! Writes a report as Excel file with two sheets:
 //!
-//! Names of sheets and columns are part of the file format and therefore do
-//! not depend on the interface language.
+//! - results: one row per ROI, for each application baseline, peak and
+//!   amplitude side by side – the layout in which users collect the results of
+//!   several measurements, ready to be copied below each other
+//! - applications: rows used, mean amplitude and ROIs left out on purpose
+//!
+//! Amplitudes are Excel formulas, so that every number can be traced. Names of
+//! sheets and columns are part of the file format and therefore do not depend
+//! on the interface language.
 
+use std::ops::RangeInclusive;
 use std::path::Path;
 
-use rust_xlsxwriter::{Format, Workbook, Worksheet, XlsxError};
+use rust_xlsxwriter::utility::row_col_to_cell;
+use rust_xlsxwriter::{Format, FormatAlign, Formula, Workbook, Worksheet, XlsxError};
 use thiserror::Error;
 
-use crate::evaluation::Report;
+use crate::evaluation::{Application, Report};
 
 const RESULTS_SHEET: &str = "Results";
-const RESULTS_HEADER: [&str; 7] = [
-    "ROI",
-    "Application",
-    "Base",
-    "Peak",
-    "Normalized Base",
-    "Normalized Peak",
-    "Amplitude",
-];
+const MEASUREMENT_HEADER: &str = "Measurement";
+const ROIS_HEADER: &str = "ROIs";
+const RESULT_HEADERS: [&str; 3] = ["Base", "Peak", "norm Amp"];
+/// Column of the ROI numbers, after the measurement.
+const ROI_COLUMN: u16 = 1;
+const FIRST_APPLICATION_COLUMN: u16 = 2;
+/// First row with results: below names of applications and headings.
+const FIRST_RESULT_ROW: u32 = 2;
+
 const APPLICATIONS_SHEET: &str = "Applications";
-const APPLICATIONS_HEADER: [&str; 4] = ["Application", "Start", "End", "Mean Amplitude"];
+const APPLICATIONS_HEADER: [&str; 6] = [
+    "Application",
+    "Start",
+    "End",
+    "Base Rows",
+    "Peak Rows",
+    "Mean norm Amp",
+];
+
+const EXCLUDED_LABEL: &str = "Excluded ROIs";
+
+const NUMBER_FORMAT: &str = "0.0";
 
 #[derive(Debug, Error)]
 pub enum WriteError {
@@ -40,9 +58,10 @@ pub fn write_report(report: &Report, input: &Path, path: &Path) -> Result<(), Wr
     if is_same_file(input, path) {
         return Err(WriteError::OverwritesInput);
     }
+    let measurement = input.file_stem().unwrap_or_default().to_string_lossy();
     // Build the whole file first, so that an error leaves an existing file as
     // it is.
-    let content = build_workbook(report)?;
+    let content = build_workbook(report, &measurement)?;
     std::fs::write(path, content)?;
     Ok(())
 }
@@ -55,32 +74,44 @@ fn is_same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-fn build_workbook(report: &Report) -> Result<Vec<u8>, XlsxError> {
+fn build_workbook(report: &Report, measurement: &str) -> Result<Vec<u8>, XlsxError> {
     let mut workbook = Workbook::new();
     let results = workbook.add_worksheet().set_name(RESULTS_SHEET)?;
-    write_results(results, report)?;
+    write_results(results, report, measurement)?;
     let applications = workbook.add_worksheet().set_name(APPLICATIONS_SHEET)?;
     write_applications(applications, report)?;
     workbook.save_to_buffer()
 }
 
-fn write_results(sheet: &mut Worksheet, report: &Report) -> Result<(), XlsxError> {
-    write_header(sheet, &RESULTS_HEADER)?;
-    let mut row = 1;
-    for roi in 0..report.roi_count {
-        for application in &report.applications {
-            let result = &application.results[roi];
-            let values = [
-                (roi + 1) as f64,
-                application.number.0 as f64,
-                result.baseline,
-                result.peak,
-                result.normalized_baseline,
-                result.normalized_peak,
-                result.amplitude,
-            ];
-            sheet.write_row(row, 0, values)?;
-            row += 1;
+fn write_results(
+    sheet: &mut Worksheet,
+    report: &Report,
+    measurement: &str,
+) -> Result<(), XlsxError> {
+    let bold = Format::new().set_bold();
+    sheet.write_with_format(0, 0, MEASUREMENT_HEADER, &bold)?;
+    sheet.write_with_format(0, ROI_COLUMN, ROIS_HEADER, &bold)?;
+    sheet.write(FIRST_RESULT_ROW, 0, measurement)?;
+    for (row, roi) in (FIRST_RESULT_ROW..).zip(&report.rois) {
+        sheet.write(row, ROI_COLUMN, roi.0 as f64)?;
+    }
+
+    let centered = Format::new().set_bold().set_align(FormatAlign::Center);
+    let number = Format::new().set_num_format(NUMBER_FORMAT);
+    for (index, application) in report.applications.iter().enumerate() {
+        let baseline_column = application_column(index);
+        let peak_column = baseline_column + 1;
+        let amplitude_column = baseline_column + 2;
+        let title = application_title(&application.application);
+        sheet.merge_range(0, baseline_column, 0, amplitude_column, &title, &centered)?;
+        sheet.write_row_with_format(1, baseline_column, RESULT_HEADERS, &bold)?;
+        for (row, result) in (FIRST_RESULT_ROW..).zip(&application.results) {
+            sheet.write_with_format(row, baseline_column, result.baseline, &number)?;
+            sheet.write_with_format(row, peak_column, result.peak, &number)?;
+            let base = row_col_to_cell(row, baseline_column);
+            let peak = row_col_to_cell(row, peak_column);
+            let amplitude = formula(format!("=100*({peak}-{base})/{base}"), result.amplitude);
+            sheet.write_with_format(row, amplitude_column, amplitude, &number)?;
         }
     }
     sheet.autofit();
@@ -88,24 +119,58 @@ fn write_results(sheet: &mut Worksheet, report: &Report) -> Result<(), XlsxError
 }
 
 fn write_applications(sheet: &mut Worksheet, report: &Report) -> Result<(), XlsxError> {
-    write_header(sheet, &APPLICATIONS_HEADER)?;
-    for (row, application) in (1..).zip(&report.applications) {
-        let values = [
-            application.number.0 as f64,
-            application.frames.start() as f64,
-            application.frames.end() as f64,
-            application.mean_amplitude,
-        ];
-        sheet.write_row(row, 0, values)?;
+    let bold = Format::new().set_bold();
+    let number = Format::new().set_num_format(NUMBER_FORMAT);
+    sheet.write_row_with_format(0, 0, APPLICATIONS_HEADER, &bold)?;
+    for (index, result) in report.applications.iter().enumerate() {
+        let row = index as u32 + 1;
+        let rows = result.application.rows;
+        sheet.write(row, 0, application_title(&result.application))?;
+        sheet.write(row, 1, rows.start() as f64)?;
+        sheet.write(row, 2, rows.end() as f64)?;
+        sheet.write(row, 3, row_span(&rows.baseline()))?;
+        sheet.write(row, 4, row_span(&rows.peak()))?;
+
+        let amplitude_column = application_column(index) + 2;
+        let last_row = FIRST_RESULT_ROW + result.results.len() as u32 - 1;
+        let first = row_col_to_cell(FIRST_RESULT_ROW, amplitude_column);
+        let last = row_col_to_cell(last_row, amplitude_column);
+        let mean = formula(
+            format!("=AVERAGE({RESULTS_SHEET}!{first}:{last})"),
+            result.mean_amplitude,
+        );
+        sheet.write_with_format(row, 5, mean, &number)?;
+    }
+    if !report.excluded.is_empty() {
+        // Below the table, after an empty row.
+        let row = report.applications.len() as u32 + 2;
+        let numbers: Vec<String> = report.excluded.iter().map(|r| r.0.to_string()).collect();
+        sheet.write_with_format(row, 0, EXCLUDED_LABEL, &bold)?;
+        sheet.write(row, 1, numbers.join(", "))?;
     }
     sheet.autofit();
     Ok(())
 }
 
-fn write_header(sheet: &mut Worksheet, names: &[&str]) -> Result<(), XlsxError> {
-    let bold = Format::new().set_bold();
-    sheet.write_row_with_format(0, 0, names.iter().copied(), &bold)?;
-    Ok(())
+/// Column with the baseline of an application; peak and amplitude follow.
+fn application_column(index: usize) -> u16 {
+    FIRST_APPLICATION_COLUMN + (index * RESULT_HEADERS.len()) as u16
+}
+
+fn application_title(application: &Application) -> String {
+    match application.name.trim() {
+        "" => format!("Application {}", application.number.0),
+        name => name.to_owned(),
+    }
+}
+
+/// Formula with its result, for programs that do not calculate themselves.
+fn formula(text: String, result: f64) -> Formula {
+    Formula::new(text).set_result(result.to_string())
+}
+
+fn row_span(rows: &RangeInclusive<usize>) -> String {
+    format!("{}-{}", rows.start(), rows.end())
 }
 
 #[cfg(test)]

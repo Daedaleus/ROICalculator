@@ -1,12 +1,23 @@
-//! Evaluation of all ROIs for all applications.
+//! Evaluation of ROIs for all applications.
+
+use std::collections::BTreeSet;
 
 use thiserror::Error;
 
-use super::{FrameRange, Roi, RoiError, RoiNumber, RoiResult};
+use super::{Measurement, Roi, RoiError, RoiNumber, RoiResult, RowRange};
 
 /// Number of an application, counted from 1 in the order of the inputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ApplicationNumber(pub usize);
+
+/// Application of a substance during the measurement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Application {
+    pub number: ApplicationNumber,
+    /// Name given by the user, e.g. the substance; may be empty.
+    pub name: String,
+    pub rows: RowRange,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum EvaluationError {
@@ -23,55 +34,58 @@ pub enum EvaluationError {
 /// Results of one application.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ApplicationReport {
-    pub number: ApplicationNumber,
-    pub frames: FrameRange,
+    pub application: Application,
     pub mean_amplitude: f64,
-    /// One result per ROI, in the order of the ROI numbers.
+    /// One result per ROI, in the order of [`Report::rois`].
     pub results: Vec<RoiResult>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Report {
-    pub roi_count: usize,
+    pub rois: Vec<RoiNumber>,
+    /// ROIs of the measurement that were left out on purpose.
+    pub excluded: Vec<RoiNumber>,
     pub applications: Vec<ApplicationReport>,
 }
 
-/// Evaluates every ROI for every application.
-pub fn evaluate(rois: &[Roi], applications: &[FrameRange]) -> Result<Report, EvaluationError> {
+/// Evaluates every ROI that is not excluded for every application.
+pub fn evaluate(
+    measurement: &Measurement,
+    excluded: &BTreeSet<RoiNumber>,
+    applications: &[Application],
+) -> Result<Report, EvaluationError> {
+    let rois: Vec<&Roi> = measurement.included(excluded).collect();
     if rois.is_empty() {
         return Err(EvaluationError::NoRois);
     }
-    let applications = applications
-        .iter()
-        .enumerate()
-        .map(|(index, &frames)| evaluate_application(rois, ApplicationNumber(index + 1), frames))
-        .collect::<Result<_, _>>()?;
     Ok(Report {
-        roi_count: rois.len(),
-        applications,
+        rois: rois.iter().map(|roi| roi.number).collect(),
+        excluded: excluded.iter().copied().collect(),
+        applications: applications
+            .iter()
+            .map(|application| evaluate_application(&rois, application))
+            .collect::<Result<_, _>>()?,
     })
 }
 
 fn evaluate_application(
-    rois: &[Roi],
-    number: ApplicationNumber,
-    frames: FrameRange,
+    rois: &[&Roi],
+    application: &Application,
 ) -> Result<ApplicationReport, EvaluationError> {
     let results = rois
         .iter()
-        .enumerate()
-        .map(|(index, roi)| {
-            roi.evaluate(frames).map_err(|source| EvaluationError::Roi {
-                application: number,
-                roi: RoiNumber(index + 1),
-                source,
-            })
+        .map(|roi| {
+            roi.evaluate(application.rows)
+                .map_err(|source| EvaluationError::Roi {
+                    application: application.number,
+                    roi: roi.number,
+                    source,
+                })
         })
         .collect::<Result<Vec<_>, _>>()?;
     let sum: f64 = results.iter().map(|result| result.amplitude).sum();
     Ok(ApplicationReport {
-        number,
-        frames,
+        application: application.clone(),
         mean_amplitude: sum / results.len() as f64,
         results,
     })

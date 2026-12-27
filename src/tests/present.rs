@@ -5,28 +5,25 @@ use crate::testutil::report;
 #[test]
 fn report_texts() {
     let report = report();
-    assert_eq!(summary(&report), "Ausgewertete ROIs: 2");
+    assert_eq!(summary(&report), "Ausgewertete ROIs: 2, ausgelassen: 1");
     assert_eq!(
         application_result(&report.applications[0]),
-        "Applikation 1 (40–50): mittlere Amplitude 200.00"
+        "Substance A (Zeilen 42–50): mittlere Amplitude 200.0 %"
     );
+    assert!(application_result(&report.applications[1]).starts_with("Applikation 2 (Zeilen"));
 }
 
 #[test]
-fn frame_range_errors_name_the_application() {
-    let text = |error| frame_range_error(ApplicationNumber(3), &error);
+fn row_range_errors_name_the_application() {
+    let text = |error| row_range_error(ApplicationNumber(3), &error);
     assert_eq!(
-        text(FrameRangeError::InvalidStart("x".into())),
-        "Applikation 3: Der Start muss eine ganze Zahl sein."
+        text(RowRangeError::InvalidStart("x".into())),
+        "Applikation 3: Der Start muss eine Zeilennummer sein."
     );
-    assert_eq!(
-        text(FrameRangeError::InvalidEnd("x".into())),
-        "Applikation 3: Das Ende muss eine ganze Zahl sein."
-    );
-    assert_eq!(
-        text(FrameRangeError::Empty { start: 2, end: 1 }),
-        "Applikation 3: Das Ende muss nach dem Start liegen."
-    );
+    assert!(text(RowRangeError::InvalidEnd("x".into())).contains("Das Ende muss"));
+    assert!(text(RowRangeError::EndBeforeStart { start: 2, end: 1 }).contains("nicht vor dem"));
+    let too_short = text(RowRangeError::BaselineTooShort { start: 3 });
+    assert!(too_short.contains("Zeile 42") && too_short.contains("40 Zeilen"));
 }
 
 #[test]
@@ -39,17 +36,12 @@ fn evaluation_errors_name_application_and_roi() {
         })
     };
     assert_eq!(
-        text(RoiError::BaselineTooShort { start: 3 }),
-        "Applikation 1, ROI 4: Vor dem Start müssen mindestens 40 Frames für die Baseline liegen."
+        text(RoiError::BeyondData { last_row: 80 }),
+        "Applikation 1, ROI 4: Die Tabelle endet schon in Zeile 80."
     );
-    let beyond = RoiError::BeyondData {
-        needed: 90,
-        available: 80,
-    };
-    assert!(text(beyond).contains("80 Werte"));
-    assert!(text(RoiError::MissingValue { index: 1 }).contains("fehlt ein Wert"));
-    assert!(text(RoiError::ZeroBaseline).contains("Baseline ist 0"));
-    assert!(evaluation_error(&EvaluationError::NoRois).contains("keine ROIs"));
+    assert!(text(RoiError::MissingValue { row: 7 }).contains("Zeile 7"));
+    assert!(text(RoiError::ZeroBaseline).contains("Base ist 0"));
+    assert!(evaluation_error(&EvaluationError::NoRois).contains("keine ROI ausgewählt"));
 }
 
 #[test]

@@ -1,0 +1,37 @@
+//! All ROIs of one measurement table.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::{Roi, RoiNumber};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Measurement {
+    pub rois: Vec<Roi>,
+}
+
+impl Measurement {
+    /// ROIs to evaluate. Users leave some out on purpose, for example because
+    /// a cell does not react; the others keep their number.
+    pub fn included(&self, excluded: &BTreeSet<RoiNumber>) -> impl Iterator<Item = &Roi> {
+        self.rois
+            .iter()
+            .filter(|roi| !excluded.contains(&roi.number))
+    }
+
+    /// Mean of the given ROIs per row; rows without any value are left out.
+    pub fn mean<'a>(rois: impl IntoIterator<Item = &'a Roi>) -> Vec<(usize, f64)> {
+        let mut rows: BTreeMap<usize, (f64, usize)> = BTreeMap::new();
+        for (row, value) in rois.into_iter().flat_map(Roi::points) {
+            let (sum, count) = rows.entry(row).or_default();
+            *sum += value;
+            *count += 1;
+        }
+        rows.into_iter()
+            .map(|(row, (sum, count))| (row, sum / count as f64))
+            .collect()
+    }
+}
+
+#[cfg(test)]
+#[path = "../tests/measurement.rs"]
+mod tests;

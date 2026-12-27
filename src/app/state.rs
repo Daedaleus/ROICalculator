@@ -1,19 +1,23 @@
 //! Inputs and results shown on the page.
 
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
+use super::chart::Chart;
 use super::worker::Message;
 use crate::evaluation::{
-    ApplicationNumber, EvaluationError, FrameRange, FrameRangeError, Report, Roi, evaluate,
+    Application, ApplicationNumber, EvaluationError, FIRST_ROW, Measurement, Report, Roi,
+    RoiNumber, RowRange, RowRangeError, evaluate,
 };
 use crate::workbook::{ReadError, WriteError};
 use crate::{present, tr};
 
 pub const MAX_APPLICATIONS: usize = 20;
 
-/// Start and end of an application as typed.
+/// Name, start and end of an application as typed.
 #[derive(Debug, Default, Clone)]
-pub struct FrameInput {
+pub struct ApplicationInput {
+    pub name: String,
     pub start: String,
     pub end: String,
 }
@@ -21,7 +25,7 @@ pub struct FrameInput {
 #[derive(Debug)]
 pub enum Failure {
     Dialog(native_dialog::Error),
-    FrameRange(ApplicationNumber, FrameRangeError),
+    RowRange(ApplicationNumber, RowRangeError),
     Read(ReadError),
     Evaluation(EvaluationError),
     Write(WriteError),
@@ -32,9 +36,7 @@ impl Failure {
     pub fn user_text(&self) -> String {
         match self {
             Failure::Dialog(cause) => tr!("error.dialog", cause = cause),
-            Failure::FrameRange(application, error) => {
-                present::frame_range_error(*application, error)
-            }
+            Failure::RowRange(application, error) => present::row_range_error(*application, error),
             Failure::Read(error) => present::read_error(error),
             Failure::Evaluation(error) => present::evaluation_error(error),
             Failure::Write(error) => present::write_error(error),
@@ -43,9 +45,30 @@ impl Failure {
     }
 }
 
+/// A loaded table with the ROIs left out by the user.
+pub struct Loaded {
+    pub file: PathBuf,
+    pub measurement: Measurement,
+    pub excluded: BTreeSet<RoiNumber>,
+    /// Lines of the included ROIs, renewed when the selection changes.
+    pub chart: Chart,
+}
+
+impl Loaded {
+    fn new(file: PathBuf, measurement: Measurement, excluded: BTreeSet<RoiNumber>) -> Self {
+        let chart = Chart::new(&measurement, &excluded);
+        Self {
+            file,
+            measurement,
+            excluded,
+            chart,
+        }
+    }
+}
+
 pub struct State {
-    file: Option<PathBuf>,
-    inputs: Vec<FrameInput>,
+    loaded: Option<Loaded>,
+    inputs: Vec<ApplicationInput>,
     report: Option<Report>,
     exported: Option<PathBuf>,
     failure: Option<Failure>,
@@ -55,8 +78,8 @@ pub struct State {
 impl Default for State {
     fn default() -> Self {
         Self {
-            file: None,
-            inputs: vec![FrameInput::default()],
+            loaded: None,
+            inputs: vec![ApplicationInput::default()],
             report: None,
             exported: None,
             failure: None,
@@ -68,46 +91,59 @@ impl Default for State {
 impl State {
     /// Generated data for the screenshot.
     pub fn example() -> Self {
-        const FRAMES: usize = 400;
-        const RANGES: [(usize, usize); 2] = [(60, 120), (200, 260)];
+        const ROWS: usize = 400;
         const ROIS: usize = 12;
+        const APPLICATIONS: [(&str, usize, usize); 2] =
+            [("Substance A", 80, 130), ("Substance B", 240, 290)];
 
-        let rois: Vec<Roi> = (1..=ROIS)
+        let value = |roi: usize, row: usize| {
+            let rise: f64 = APPLICATIONS
+                .iter()
+                .filter(|(_, start, _)| row >= *start)
+                .map(|(_, start, _)| {
+                    let since = (row - start) as f64;
+                    (since / 6.0).min(1.0) * (-since / 40.0).exp()
+                })
+                .sum();
+            let noise = ((row * (roi * 7 + 3)) % 11) as f64 - 5.0;
+            Some(100.0 + 8.0 * roi as f64 + rise * 15.0 * roi as f64 + noise * 0.6)
+        };
+        let rois = (1..=ROIS)
             .map(|roi| {
-                let value = |frame: usize| {
-                    let active = RANGES.iter().any(|(s, e)| (*s..*e).contains(&frame));
-                    let rise = if active { 4.0 * roi as f64 } else { 0.0 };
-                    Some(100.0 + rise)
-                };
-                Roi::new((0..FRAMES).map(value).collect())
+                let values = (FIRST_ROW..FIRST_ROW + ROWS).map(|row| value(roi, row));
+                Roi::new(RoiNumber(roi), values.collect())
             })
             .collect();
-        let inputs: Vec<FrameInput> = RANGES
-            .iter()
-            .map(|(start, end)| FrameInput {
+        let inputs = APPLICATIONS
+            .map(|(name, start, end)| ApplicationInput {
+                name: name.to_owned(),
                 start: start.to_string(),
                 end: end.to_string(),
             })
-            .collect();
+            .to_vec();
+        let excluded = BTreeSet::from([RoiNumber(1)]);
         let mut state = Self {
-            file: Some("experiment.xlsx".into()),
+            loaded: Some(Loaded::new(
+                "experiment.xls".into(),
+                Measurement { rois },
+                excluded,
+            )),
             inputs,
             ..Self::default()
         };
-        let ranges = state.frame_ranges().expect("example ranges are valid");
-        state.report = Some(evaluate(&rois, &ranges).expect("example data is valid"));
+        state.evaluate();
         state
     }
 
-    pub fn file(&self) -> Option<&PathBuf> {
-        self.file.as_ref()
+    pub fn loaded(&self) -> Option<&Loaded> {
+        self.loaded.as_ref()
     }
 
-    pub fn inputs(&self) -> &[FrameInput] {
+    pub fn inputs(&self) -> &[ApplicationInput] {
         &self.inputs
     }
 
-    pub fn inputs_mut(&mut self) -> &mut [FrameInput] {
+    pub fn inputs_mut(&mut self) -> &mut [ApplicationInput] {
         &mut self.inputs
     }
 
@@ -131,13 +167,19 @@ impl State {
         *self = Self::default();
     }
 
-    pub fn set_file(&mut self, file: PathBuf) {
-        self.file = Some(file);
+    pub fn set_application_count(&mut self, count: usize) {
+        self.inputs.resize(count, ApplicationInput::default());
         self.discard_results();
     }
 
-    pub fn set_application_count(&mut self, count: usize) {
-        self.inputs.resize(count, FrameInput::default());
+    /// Leaves a ROI out or takes it in again.
+    pub fn toggle_roi(&mut self, roi: RoiNumber) {
+        if let Some(loaded) = &mut self.loaded {
+            if !loaded.excluded.remove(&roi) {
+                loaded.excluded.insert(roi);
+            }
+            loaded.chart = Chart::new(&loaded.measurement, &loaded.excluded);
+        }
         self.discard_results();
     }
 
@@ -148,15 +190,44 @@ impl State {
         self.failure = None;
     }
 
-    pub fn frame_ranges(&self) -> Result<Vec<FrameRange>, Failure> {
+    fn applications(&self) -> Result<Vec<Application>, Failure> {
         self.inputs
             .iter()
-            .enumerate()
-            .map(|(index, input)| {
-                FrameRange::parse(&input.start, &input.end)
-                    .map_err(|error| Failure::FrameRange(ApplicationNumber(index + 1), error))
+            .zip(1..)
+            .map(|(input, number)| {
+                let number = ApplicationNumber(number);
+                let rows = RowRange::parse(&input.start, &input.end)
+                    .map_err(|error| Failure::RowRange(number, error))?;
+                Ok(Application {
+                    number,
+                    name: input.name.clone(),
+                    rows,
+                })
             })
             .collect()
+    }
+
+    /// Ranges that are already complete, to mark them in the chart.
+    pub fn valid_rows(&self) -> impl Iterator<Item = RowRange> {
+        self.inputs
+            .iter()
+            .filter_map(|input| RowRange::parse(&input.start, &input.end).ok())
+    }
+
+    /// Fast enough for the interface thread: a few sums per ROI.
+    pub fn evaluate(&mut self) {
+        self.discard_results();
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        let report = self.applications().and_then(|applications| {
+            evaluate(&loaded.measurement, &loaded.excluded, &applications)
+                .map_err(Failure::Evaluation)
+        });
+        match report {
+            Ok(report) => self.report = Some(report),
+            Err(failure) => self.fail(failure),
+        }
     }
 
     pub fn begin_job(&mut self) {
@@ -176,13 +247,12 @@ impl State {
     pub fn apply(&mut self, message: Message) {
         self.busy = false;
         match message {
-            Message::Evaluated(Ok(report)) => self.report = Some(report),
-            Message::Evaluated(Err(failure)) => {
-                self.report = None;
-                self.fail(failure);
+            Message::Loaded(Ok((file, measurement))) => {
+                self.discard_results();
+                self.loaded = Some(Loaded::new(file, measurement, BTreeSet::new()));
             }
             Message::Exported(Ok(file)) => self.exported = Some(file),
-            Message::Exported(Err(failure)) => self.fail(failure),
+            Message::Loaded(Err(failure)) | Message::Exported(Err(failure)) => self.fail(failure),
         }
     }
 }
