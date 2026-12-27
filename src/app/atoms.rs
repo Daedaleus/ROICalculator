@@ -1,23 +1,17 @@
 //! Smallest building blocks.
 
 use eframe::egui::{
-    Align2, Button, FontId, Frame, Margin, Rect, Response, RichText, Role, Sense, TextEdit, Ui,
-    WidgetInfo, vec2,
+    Align2, Button, Color32, Frame, Margin, Rect, Response, RichText, Role, Sense, Shape, Stroke,
+    TextEdit, Ui, WidgetInfo, vec2,
 };
 
 use super::theme;
+use crate::tr;
 
 /// Text input that shows its label while it is empty; returns whether the text
 /// changed.
 pub fn text_input(ui: &mut Ui, label: &str, value: &mut String, width: f32) -> bool {
     labelled(ui, label, TextEdit::singleline(value).desired_width(width))
-}
-
-/// Like [`text_input`], in the weight of a heading.
-pub fn strong_input(ui: &mut Ui, label: &str, value: &mut String, width: f32) -> bool {
-    let font = FontId::new(theme::BODY_SIZE, theme::strong_family());
-    let input = TextEdit::singleline(value).font(font);
-    labelled(ui, label, input.desired_width(width))
 }
 
 fn labelled(ui: &mut Ui, label: &str, input: TextEdit<'_>) -> bool {
@@ -28,16 +22,64 @@ fn labelled(ui: &mut Ui, label: &str, input: TextEdit<'_>) -> bool {
     ui.add(input).on_hover_text(label).changed()
 }
 
-/// Input on the dark header with its label inside.
+/// Input with a button at its end that opens a menu; returns both.
+pub fn input_with_menu(
+    ui: &mut Ui,
+    label: &str,
+    input: TextEdit<'_>,
+    width: f32,
+) -> (Response, Response) {
+    let input = input
+        .hint_text(label)
+        .margin(Margin {
+            right: theme::MENU_BUTTON_WIDTH as i8,
+            ..Margin::symmetric(8, 6)
+        })
+        .clip_text(true)
+        .desired_width(width);
+    let input = ui.add(input).on_hover_text(label);
+    let color = theme::palette(ui).weak_text;
+    let menu = menu_button(ui, &input, input.rect, label, color);
+    (input, menu)
+}
+
+/// Small arrow at the right end of a field.
+pub fn menu_button(
+    ui: &Ui,
+    field: &Response,
+    mut area: Rect,
+    label: &str,
+    color: Color32,
+) -> Response {
+    area.min.x = area.max.x - theme::MENU_BUTTON_WIDTH;
+    let button = ui.interact(area, field.id.with("menu"), Sense::click());
+    button.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), label));
+    let color = if button.hovered() || button.has_focus() {
+        theme::palette(ui).focused
+    } else {
+        color
+    };
+    let center = area.center();
+    let arrow = [vec2(-4.0, -2.0), vec2(4.0, -2.0), vec2(0.0, 3.0)];
+    let arrow = arrow.map(|corner| center + corner).to_vec();
+    ui.painter()
+        .add(Shape::convex_polygon(arrow, color, Stroke::NONE));
+    button.on_hover_text(tr!("presets.open"))
+}
+
+/// Input on the dark header with its label inside; with `menu` also the button
+/// at its end.
 pub fn header_input(
     ui: &mut Ui,
     label: String,
     value: &mut String,
     help: String,
     width: f32,
-) -> bool {
+    menu: bool,
+) -> (bool, Option<Response>) {
     let colors = theme::palette(ui);
     let margin = Margin::symmetric(10, 1);
+    let menu_width = if menu { theme::MENU_BUTTON_WIDTH } else { 0.0 };
     let field = Frame::new()
         .fill(colors.header_field)
         .corner_radius(theme::CORNER_RADIUS)
@@ -45,6 +87,8 @@ pub fn header_input(
     let field = field.show(ui, |ui| {
         ui.set_width(width - margin.sum().x);
         let content = ui.horizontal(|ui| {
+            let line = ui.max_rect();
+            let text = label.clone();
             let label = ui.label(RichText::new(label).color(colors.header_weak_text));
             let input = TextEdit::singleline(value)
                 .frame(Frame::NONE)
@@ -52,8 +96,12 @@ pub fn header_input(
                 .align(Align2::LEFT_CENTER)
                 .text_color(colors.header_text)
                 .hint_text(RichText::new("–").color(colors.header_weak_text))
-                .desired_width(ui.available_width());
-            ui.add(input).labelled_by(label.id).changed()
+                .desired_width(ui.available_width() - menu_width);
+            let input = ui.add(input).labelled_by(label.id);
+            let area = Rect::from_x_y_ranges(line.x_range(), input.rect.y_range());
+            let color = colors.header_weak_text;
+            let menu = menu.then(|| menu_button(ui, &input, area, &text, color));
+            (input.changed(), menu)
         });
         content.inner
     });

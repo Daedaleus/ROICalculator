@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::figure::{ScaleBar, Style};
 use crate::i18n::Language;
+use crate::presets::Presets;
 
 /// Increase when the stored format changes, and migrate older versions.
 const VERSION: u32 = 2;
@@ -25,6 +26,9 @@ pub struct Settings {
     pub figure: FigureSettings,
     #[serde(default)]
     pub appearance: Appearance,
+    /// Own texts to choose from.
+    #[serde(default, skip_serializing_if = "Presets::is_empty")]
+    pub presets: Presets,
 }
 
 /// Light or dark interface.
@@ -91,6 +95,7 @@ impl Default for Settings {
             response_limit: DEFAULT_RESPONSE_LIMIT,
             figure: FigureSettings::default(),
             appearance: Appearance::default(),
+            presets: Presets::default(),
         }
     }
 }

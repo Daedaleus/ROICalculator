@@ -2,8 +2,9 @@
 //! return what the user changed.
 
 use eframe::egui::{
-    Button, Checkbox, ComboBox, DragValue, FontId, FontSelection, Rect, RichText, Role, Sense,
-    Stroke, Ui, UiBuilder, WidgetInfo, pos2, vec2,
+    Button, Checkbox, ComboBox, DragValue, FontId, FontSelection, Margin, Popup,
+    PopupCloseBehavior, Rect, RectAlign, Response, RichText, Role, Sense, Stroke, TextEdit, Ui,
+    UiBuilder, WidgetInfo, pos2, vec2,
 };
 
 use super::chart::Sparkline;
@@ -13,6 +14,7 @@ use crate::evaluation::{
     Application, ApplicationReport, Correction, ExclusionReason, Labels, RoiNumber, RoiResult,
 };
 use crate::i18n::{Language, Locale};
+use crate::presets::{PresetField, Presets};
 use crate::saved::ApplicationInput;
 use crate::settings::{Appearance, FigureSettings};
 use crate::{present, tr};
@@ -67,20 +69,103 @@ pub fn appearance_choice(ui: &mut Ui, current: Appearance) -> Option<Appearance>
     )
 }
 
+/// Lines of a menu to choose, remember and forget own texts. Returns the
+/// chosen one.
+fn preset_lines(
+    ui: &mut Ui,
+    field: PresetField,
+    current: &str,
+    presets: &mut Presets,
+) -> Option<String> {
+    let mut chosen = None;
+    let mut forgotten = None;
+    for text in presets.of(field) {
+        ui.horizontal(|ui| {
+            let height = ui.spacing().interact_size.y;
+            // Space for the button to forget it.
+            let width = theme::MENU_WIDTH - 40.0;
+            ui.allocate_ui(vec2(width, height), |ui| {
+                let button = Button::selectable(text == current.trim(), text)
+                    .min_size(vec2(width, height))
+                    // Keeps the text on the left.
+                    .right_text("")
+                    .truncate();
+                if ui.add(button).clicked() {
+                    chosen = Some(text.clone());
+                }
+            });
+            let forget = ui.button("×").on_hover_text(tr!("presets.forget"));
+            if forget.clicked() {
+                forgotten = Some(text.clone());
+            }
+        });
+    }
+    if let Some(text) = forgotten {
+        presets.remove(field, &text);
+    }
+    if presets.can_add(field, current) {
+        let remember = tr!("presets.remember", text = current.trim());
+        if ui.add(Button::new(remember).truncate()).clicked() {
+            presets.add(field, current);
+        }
+    } else if presets.of(field).is_empty() {
+        atoms::weak_text(ui, tr!("presets.help"));
+    }
+    chosen
+}
+
+/// Menu with own texts of a field; returns whether another text was chosen.
+fn preset_menu(
+    button: &Response,
+    field: PresetField,
+    value: &mut String,
+    presets: &mut Presets,
+) -> bool {
+    let menu = Popup::menu(button)
+        .align(RectAlign::BOTTOM_END)
+        .width(theme::MENU_WIDTH)
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside);
+    let chosen = menu.show(|ui| {
+        let chosen = preset_lines(ui, field, value, presets);
+        if chosen.is_some() {
+            ui.close();
+        }
+        chosen
+    });
+    match chosen.and_then(|chosen| chosen.inner) {
+        Some(text) if text != *value => {
+            *value = text;
+            true
+        }
+        _ => false,
+    }
+}
+
 /// What the user states about the measurement; all of it is optional.
-pub fn labels(ui: &mut Ui, current: &Labels) -> Option<Labels> {
+pub fn labels(ui: &mut Ui, current: &Labels, presets: &mut Presets) -> Option<Labels> {
     let mut labels = current.clone();
     let together = || tr!("input.labels_help");
     let statement = || tr!("input.statements_help");
     let fields = [
-        (tr!("input.animal"), &mut labels.animal, together()),
-        (tr!("input.slice"), &mut labels.slice, together()),
-        (tr!("input.group"), &mut labels.group, statement()),
-        (tr!("input.sex"), &mut labels.sex, statement()),
+        (tr!("input.animal"), &mut labels.animal, together(), None),
+        (tr!("input.slice"), &mut labels.slice, together(), None),
+        (
+            tr!("input.group"),
+            &mut labels.group,
+            statement(),
+            Some(PresetField::Group),
+        ),
+        (
+            tr!("input.sex"),
+            &mut labels.sex,
+            statement(),
+            Some(PresetField::Sex),
+        ),
         (
             tr!("input.experiment_type"),
             &mut labels.experiment_type,
             statement(),
+            Some(PresetField::ExperimentType),
         ),
     ];
     let mut changed = false;
@@ -89,8 +174,12 @@ pub fn labels(ui: &mut Ui, current: &Labels) -> Option<Labels> {
         let gaps = (count - 1.0) * ui.spacing().item_spacing.x;
         let width = (ui.available_width() - gaps) / count;
         let width = width.min(theme::HEADER_FIELD_WIDTH);
-        for (label, value, help) in fields {
-            changed |= atoms::header_input(ui, label, value, help, width);
+        for (label, value, help, field) in fields {
+            let (typed, menu) = atoms::header_input(ui, label, value, help, width, field.is_some());
+            changed |= typed;
+            if let (Some(menu), Some(field)) = (menu, field) {
+                changed |= preset_menu(&menu, field, value, presets);
+            }
         }
     });
     changed.then_some(labels)
@@ -198,7 +287,9 @@ pub fn exclusion_reason(
     ui: &mut Ui,
     roi: RoiNumber,
     current: Option<&ExclusionReason>,
+    presets: &mut Presets,
 ) -> Option<Option<ExclusionReason>> {
+    let field = PresetField::ExclusionReason;
     let mut selected = current.cloned();
     let own_text = match current {
         Some(ExclusionReason::Other(text)) => text.clone(),
@@ -207,17 +298,49 @@ pub fn exclusion_reason(
     ui.label(tr!("exclusion.title"));
     ComboBox::from_id_salt(("reason", roi.0))
         .width(theme::REASON_WIDTH)
+        .height(theme::MENU_HEIGHT)
+        .truncate()
+        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
         .selected_text(present::exclusion_reason(current))
         .show_ui(ui, |ui| {
-            let own_text = ExclusionReason::Other(own_text);
-            let reasons = ExclusionReason::PRESETS.into_iter().chain([own_text]);
-            for option in std::iter::once(None).chain(reasons.map(Some)) {
+            ui.set_min_width(theme::MENU_WIDTH);
+            let reasons = ExclusionReason::PRESETS.map(Some);
+            for option in std::iter::once(None).chain(reasons) {
                 let name = present::exclusion_reason(option.as_ref());
-                ui.selectable_value(&mut selected, option, name);
+                if ui.selectable_value(&mut selected, option, name).clicked() {
+                    ui.close();
+                }
+            }
+            if let Some(text) = preset_lines(ui, field, &own_text, presets) {
+                selected = Some(ExclusionReason::Other(text));
+                ui.close();
+            }
+            if ui.button(tr!("exclusion.new")).clicked() {
+                selected = Some(ExclusionReason::Other(String::new()));
+                ui.close();
             }
         });
     if let Some(ExclusionReason::Other(text)) = &mut selected {
-        atoms::text_input(ui, &tr!("exclusion.other"), text, theme::REASON_WIDTH);
+        // A remembered one needs no input, unless it is still being typed.
+        let id = ui.make_persistent_id(("own reason", roi.0));
+        let typing = ui.memory(|memory| memory.has_focus(id));
+        let is_new = presets.can_add(field, text);
+        if is_new || typing || text.trim().is_empty() {
+            let input = TextEdit::singleline(text)
+                .id(id)
+                .hint_text(tr!("exclusion.other"))
+                .margin(Margin::symmetric(8, 6))
+                .desired_width(theme::REASON_WIDTH);
+            ui.add(input);
+            let remember = Button::new(tr!("presets.remember_short"));
+            if ui
+                .add_enabled(is_new, remember)
+                .on_hover_text(tr!("presets.remember_help"))
+                .clicked()
+            {
+                presets.add(field, text);
+            }
+        }
     }
     (selected.as_ref() != current).then_some(selected)
 }
@@ -249,16 +372,24 @@ pub fn application_input(
     ui: &mut Ui,
     current: &ApplicationInput,
     placing: bool,
+    presets: &mut Presets,
 ) -> Option<ApplicationChange> {
     let mut input = current.clone();
     let mut changed = false;
     ui.horizontal(|ui| {
         let width = ui.available_width() - ui.spacing().item_spacing.x;
         let (name, treatment) = (0.58 * width, 0.42 * width);
-        let label = tr!("input.name");
-        changed |= atoms::strong_input(ui, &label, &mut input.name, name);
+        let strong = FontId::new(theme::BODY_SIZE, theme::strong_family());
+        let edit = TextEdit::singleline(&mut input.name).font(strong);
+        let (field, menu) = atoms::input_with_menu(ui, &tr!("input.name"), edit, name);
+        changed |= field.changed();
+        changed |= preset_menu(&menu, PresetField::Application, &mut input.name, presets);
+        let edit = TextEdit::singleline(&mut input.treatment);
         let label = tr!("input.treatment");
-        changed |= atoms::text_input(ui, &label, &mut input.treatment, treatment);
+        let (field, menu) = atoms::input_with_menu(ui, &label, edit, treatment);
+        changed |= field.changed();
+        let value = &mut input.treatment;
+        changed |= preset_menu(&menu, PresetField::Treatment, value, presets);
     });
     let mut place = false;
     ui.horizontal(|ui| {

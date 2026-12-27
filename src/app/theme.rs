@@ -22,6 +22,11 @@ pub const START_LIST_WIDTH: f32 = 400.0;
 pub const TABLES_WIDTH: f32 = 390.0;
 /// Application cards share a line as long as each has this width.
 pub const CARD_WIDTH: f32 = 300.0;
+/// Arrow at the end of a field with own texts.
+pub const MENU_BUTTON_WIDTH: f32 = 24.0;
+pub const MENU_WIDTH: f32 = 240.0;
+/// Longer menus scroll.
+pub const MENU_HEIGHT: f32 = 400.0;
 pub const REASON_WIDTH: f32 = 210.0;
 pub const ROW_INPUT_WIDTH: f32 = 54.0;
 pub const METER_HEIGHT: f32 = 7.0;

@@ -134,6 +134,9 @@ exclusion.activity_outside:
 exclusion.ambiguous_peak:
   de: "Peak nicht eindeutig"
   en: "Ambiguous peak"
+exclusion.new:
+  de: "Eigenen Grund schreiben …"
+  en: "Write an own reason …"
 exclusion.no_clear_response:
   de: "Keine klare Reaktion"
   en: "No clear response"
@@ -287,6 +290,24 @@ input.treatment:
 input.use_again:
   de: "Wieder verwenden"
   en: "Use again"
+presets.forget:
+  de: "Aus der Liste entfernen. Schon Eingetragenes bleibt."
+  en: "Remove from the list. What is already entered stays."
+presets.help:
+  de: "Noch keine Einträge. Text ins Feld schreiben und hier merken."
+  en: "No entries yet. Type a text into the field and remember it here."
+presets.open:
+  de: "Eigene Einträge"
+  en: "Own entries"
+presets.remember:
+  de: "„%{text}“ merken"
+  en: "Remember “%{text}”"
+presets.remember_help:
+  de: "Steht dann bei jeder Messung zur Auswahl."
+  en: "Can then be chosen in every measurement."
+presets.remember_short:
+  de: "Merken"
+  en: "Remember"
 results.append:
   de: "An Ergebnisdatei anhängen"
   en: "Add to results file"

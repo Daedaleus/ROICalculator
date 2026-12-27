@@ -50,3 +50,15 @@ fn follows_the_system_by_default() {
     assert_eq!(Settings::default().language, Language::System);
     assert_eq!(Settings::default().appearance, Appearance::System);
 }
+
+#[test]
+fn own_texts_are_stored() {
+    use crate::presets::PresetField;
+    let mut settings = Settings::default();
+    let stored = serde_json::to_string(&settings).unwrap();
+    assert!(!stored.contains("presets"), "nothing to store");
+    settings.presets.add(PresetField::Sex, "f");
+    let stored = serde_json::to_string(&settings).unwrap();
+    let read: Settings = serde_json::from_str(&stored).unwrap();
+    assert_eq!(read, settings);
+}
