@@ -11,6 +11,9 @@ app.title:
 application.unnamed:
   de: "Applikation %{application}"
   en: "Application %{application}"
+chart.auc:
+  de: "Basislinie der AUC"
+  en: "Baseline of the AUC"
 chart.base:
   de: "Base"
   en: "Base"
@@ -18,8 +21,8 @@ chart.focus:
   de: "Hervorheben:"
   en: "Highlight:"
 chart.help:
-  de: "Blau: Mittelwert. Orange: hervorgehobene ROI, Punkte an ihren Peaks; ein Klick auf ihre Kurve wählt einen anderen Peak. Start und Ende der blauen Bereiche lassen sich ziehen. Strg + Mausrad zoomt, Doppelklick setzt zurück."
-  en: "Blue: mean. Orange: highlighted ROI, dots at its peaks; click its line to choose another peak. Drag the edges of the blue areas to move start and end. Ctrl + wheel zooms, double-click resets."
+  de: "Blau: Mittelwert. Orange: hervorgehobene ROI, Punkte an ihren Peaks, gestrichelt die Basislinie der AUC; ein Klick auf ihre Kurve wählt einen anderen Peak. Start und Ende der blauen Bereiche lassen sich ziehen. Strg + Mausrad zoomt, Doppelklick setzt zurück."
+  en: "Blue: mean. Orange: highlighted ROI, dots at its peaks, dashed the baseline of the AUC; click its line to choose another peak. Drag the edges of the blue areas to move start and end. Ctrl + wheel zooms, double-click resets."
 chart.mean:
   de: "Mittelwert"
   en: "Mean"
@@ -156,8 +159,11 @@ results.summary:
   de: "Ausgewertete ROIs: %{rois}, ausgelassen: %{excluded}, von Hand korrigierte Peaks: %{corrected}"
   en: "Evaluated ROIs: %{rois}, left out: %{excluded}, peaks corrected by hand: %{corrected}"
 results.with_auc:
-  de: "%{result}, AUC %{auc} % · s"
-  en: "%{result}, AUC %{auc} % · s"
+  de: "%{result}, mittlere AUC %{auc}"
+  en: "%{result}, mean AUC %{auc}"
+results.with_auc_rows:
+  de: "%{result}, AUC %{auc} (Zeilen %{start}–%{end})"
+  en: "%{result}, AUC %{auc} (rows %{start}–%{end})"
 saved.discard:
   de: "Verwerfen"
   en: "Discard"

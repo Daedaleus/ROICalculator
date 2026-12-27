@@ -57,7 +57,7 @@ fn applications_are_side_by_side_with_one_row_per_roi() {
             "10",
             "20",
             "100",
-            "200",
+            "20",
             "10",
             "10",
             "0",
@@ -66,7 +66,7 @@ fn applications_are_side_by_side_with_one_row_per_roi() {
     );
     assert_eq!(
         results[3],
-        ["", "3", "10", "40", "300", "600", "10", "10", "0", "0"],
+        ["", "3", "10", "40", "300", "60", "10", "10", "0", "0"],
         "ROI 2 is excluded"
     );
     assert_eq!(results.len(), 4);
@@ -102,7 +102,7 @@ fn applications_sheet_shows_rows_and_excluded_rois() {
     assert_eq!(applications[0], APPLICATIONS_HEADER);
     assert_eq!(
         applications[1],
-        ["Substance A", "42", "50", "2-41", "42-50", "200", "400"]
+        ["Substance A", "42", "50", "2-41", "42-50", "200", "40"]
     );
     assert_eq!(applications[4][..2], ["Excluded ROIs", "2"]);
 
@@ -120,7 +120,7 @@ fn areas_stay_empty_without_times() {
     for application in &mut report.applications {
         application.mean_auc = None;
         for result in &mut application.results {
-            result.auc = None;
+            result.area = None;
         }
     }
     let (_directory, path) = written(&report);

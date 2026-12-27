@@ -124,7 +124,7 @@ fn write_results(
             let peak = row_col_to_cell(row, peak_column);
             let amplitude = formula(format!("=100*({peak}-{base})/{base}"), result.amplitude);
             sheet.write_with_format(row, amplitude_column, amplitude, &number)?;
-            if let Some(area) = result.auc {
+            if let Some(area) = result.auc() {
                 sheet.write_with_format(row, area_column, area, &number)?;
             }
         }

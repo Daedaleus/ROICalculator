@@ -106,7 +106,7 @@ fn evaluate_application(
         })
         .collect::<Result<Vec<_>, _>>()?;
     let amplitudes: Vec<f64> = results.iter().map(|result| result.amplitude).collect();
-    let areas: Vec<f64> = results.iter().filter_map(|result| result.auc).collect();
+    let areas: Vec<f64> = results.iter().filter_map(|result| result.auc()).collect();
     Ok(ApplicationReport {
         application: application.clone(),
         mean_amplitude: mean(&amplitudes),

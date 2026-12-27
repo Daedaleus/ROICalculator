@@ -5,6 +5,7 @@ use std::ops::RangeInclusive;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use super::area::{PeakArea, Sample, peak_area};
 use super::rows::{BASELINE_ROWS, FIRST_ROW};
 use super::{Correction, RowRange, TimeAxis};
 
@@ -33,12 +34,20 @@ pub struct RoiResult {
     pub peak_row: Option<usize>,
     /// Rise of the peak above the baseline, in percent of the baseline.
     pub amplitude: f64,
-    /// Area under the curve from start to end: rise above the baseline in
-    /// percent, integrated over time. Values below the baseline count as
-    /// negative, so that noise cancels out. `None` without times.
-    pub auc: Option<f64>,
+    /// Area of the peak. `None` without times or without a response.
+    pub area: Option<PeakArea>,
     /// Set if the peak was corrected by hand.
     pub correction: Option<Correction>,
+}
+
+impl RoiResult {
+    /// Area under the curve; 0 without a response, `None` without times.
+    pub fn auc(&self) -> Option<f64> {
+        match self.correction {
+            Some(Correction::NoResponse) => Some(0.0),
+            _ => self.area.map(|area| area.area),
+        }
+    }
 }
 
 /// Values of a region of interest, one per table row. Cells without a number
@@ -78,15 +87,12 @@ impl Roi {
             return Err(RoiError::ZeroBaseline);
         }
         let rise = |value: f64| PERCENT * (value - baseline) / baseline;
-        let curve = rows
-            .peak()
-            .filter_map(|row| Some((times.at(row)?, rise(self.value(row).ok()?))));
         Ok(RoiResult {
             baseline,
             peak,
             peak_row: Some(peak_row),
             amplitude: rise(peak),
-            auc: area(curve),
+            area: self.area(rows, times, peak_row),
             correction: None,
         })
     }
@@ -106,7 +112,7 @@ impl Roi {
                 peak: baseline,
                 peak_row: None,
                 amplitude: 0.0,
-                auc: automatic.auc.map(|_| 0.0),
+                area: None,
                 correction,
                 ..automatic
             },
@@ -117,11 +123,27 @@ impl Roi {
                     peak_row: Some(row),
                     amplitude: PERCENT * (peak - baseline) / baseline,
                     correction,
+                    area: self.area(rows, times, row),
                     ..automatic
                 }
             }
             Some(Correction::Peak(_)) | None => automatic,
         })
+    }
+
+    fn area(&self, rows: RowRange, times: &TimeAxis, peak_row: usize) -> Option<PeakArea> {
+        let samples: Vec<Sample> = self
+            .points()
+            .filter_map(|(row, value)| {
+                let time = times.at(row)?;
+                Some(Sample { row, time, value })
+            })
+            .collect();
+        let first_from = |row| samples.partition_point(|sample| sample.row < row);
+        let peak = first_from(peak_row);
+        samples.get(peak).filter(|sample| sample.row == peak_row)?;
+        let quiet = first_from(*rows.baseline().start())..first_from(rows.start());
+        peak_area(&samples, quiet, peak)
     }
 
     /// First row with the highest value and this value.
@@ -152,19 +174,6 @@ impl Roi {
             .flatten()
             .ok_or(RoiError::MissingValue { row })
     }
-}
-
-/// Area under points of time and value by the trapezoidal rule; `None` with
-/// fewer than two points.
-fn area(points: impl Iterator<Item = (f64, f64)>) -> Option<f64> {
-    let points: Vec<_> = points.collect();
-    if points.len() < 2 {
-        return None;
-    }
-    let trapezoids = points
-        .windows(2)
-        .map(|pair| (pair[1].0 - pair[0].0) * (pair[0].1 + pair[1].1) / 2.0);
-    Some(trapezoids.sum())
 }
 
 #[cfg(test)]

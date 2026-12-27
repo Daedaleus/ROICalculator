@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 
 use eframe::egui::{Align2, CursorIcon, Pos2, Ui};
 use egui_plot::{
-    HoverPosition, Line, MarkerShape, Plot, PlotPoint, PlotPoints, PlotTransform, Points, Span,
+    HoverPosition, Line, LineStyle, MarkerShape, Plot, PlotPoint, PlotPoints, PlotTransform,
+    Points, Span,
 };
 
 use super::theme;
@@ -101,6 +102,15 @@ impl Chart {
                             .color(colors.focused)
                             .width(theme::FOCUSED_LINE_WIDTH),
                     );
+                    for area in results.iter().filter_map(|result| result.area) {
+                        let edges = [area.start, area.end].map(|edge| (edge.row, edge.baseline));
+                        plot.line(
+                            Line::new(tr!("chart.auc"), PlotPoints::Owned(plot_points(edges)))
+                                .color(colors.focused)
+                                .style(LineStyle::dashed_loose())
+                                .width(theme::FOCUSED_LINE_WIDTH),
+                        );
+                    }
                     let peaks = results
                         .iter()
                         .filter_map(|result| Some((result.peak_row?, result.peak)));

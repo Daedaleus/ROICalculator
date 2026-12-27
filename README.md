@@ -52,14 +52,24 @@ The sheet `Input` is read, or the first sheet if there is none with this name.
 | Base | Mean of the 40 rows before the start row |
 | Peak | Highest value from start to end row, both included |
 | norm Amp | 100 × (Peak − Base) / Base |
-| AUC | Area under the curve from start to end row: 100 × (value − Base) / Base over time (trapezoidal rule), in % · s |
+| AUC | Area under the curve of the peak: signal above its own baseline over time (trapezoidal rule), in signal units × seconds |
 | Mean norm Amp, Mean AUC | Mean of all evaluated ROIs for one application |
 
 The start must be at least row 42, so that there are 40 rows before it. A
 missing value in the base is reported as an error; missing values in the peak
 range are skipped. For a peak corrected by hand the amplitude uses the chosen
-row; with *No response* the peak equals the base, amplitude and AUC are 0. Values below the base reduce the AUC. Without times it stays
-empty.
+row; with *No response* the peak equals the base, amplitude and AUC are 0.
+Without times the AUC stays empty.
+
+The AUC follows *Integrate Peaks* of the Peak Analyzer in OriginPro, with the
+raw signal. The program finds the limits and the baseline itself:
+
+- The peak ends on both sides where the mean of 3 rows is no longer above the
+  noise. This may be outside of the start and end row.
+- The baseline is a straight line between the medians of the 40 rows before and
+  after the peak. The chart shows it dashed for the highlighted ROI.
+
+Areas integrated by hand differ, most of all for weak or several peaks.
 
 Version 0.1.0 and the Python predecessor
 [RoiCalc](https://github.com/Daedaleus/RoiCalc) counted start and end from row 5
