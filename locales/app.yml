@@ -39,8 +39,8 @@ chart.placing:
   de: "%{application}: im Grafen am Start drücken und bis zum Ende ziehen."
   en: "%{application}: press at the start in the chart and drag to the end."
 chart.point:
-  de: "%{name}\nZeile %{row}\n%{value}"
-  en: "%{name}\nRow %{row}\n%{value}"
+  de: "%{name}\n%{row}\n%{value}"
+  en: "%{name}\n%{row}\n%{value}"
 chart.previous:
   de: "Vorherige ROI"
   en: "Previous ROI"
@@ -50,6 +50,9 @@ chart.roi:
 chart.row:
   de: "Zeile %{row}"
   en: "Row %{row}"
+chart.seconds:
+  de: "%{seconds} s"
+  en: "%{seconds} s"
 correction.automatic:
   de: "Zurück zu automatisch"
   en: "Back to automatic"

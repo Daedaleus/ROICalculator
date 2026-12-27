@@ -15,7 +15,7 @@ pub const SECTION_SPACING: f32 = 12.0;
 pub const CORNER_RADIUS: u8 = 6;
 
 /// The fields of the header share its width up to this one.
-pub const HEADER_FIELD_WIDTH: f32 = 240.0;
+pub const HEADER_FIELD_WIDTH: f32 = 320.0;
 pub const ROI_LIST_WIDTH: f32 = 248.0;
 pub const ROI_ROW_HEIGHT: f32 = 28.0;
 pub const START_LIST_WIDTH: f32 = 400.0;
@@ -28,7 +28,7 @@ pub const METER_HEIGHT: f32 = 7.0;
 
 pub const CHART_HEIGHT: std::ops::RangeInclusive<f32> = 220.0..=460.0;
 /// Below the chart: applications and their results.
-pub const BELOW_CHART: f32 = 420.0;
+pub const BELOW_CHART: f32 = 388.0;
 /// Distance of the lines at which their numbers start to show and are full.
 pub const LABEL_SPACING: Rangef = Rangef {
     min: 14.0,

@@ -16,7 +16,9 @@ use egui_plot::{
 
 use super::state::Visible;
 use super::theme::{self, Palette};
-use crate::evaluation::{ApplicationNumber, Measurement, Roi, RoiNumber, RoiResult, RowRange};
+use crate::evaluation::{
+    ApplicationNumber, Measurement, Roi, RoiNumber, RoiResult, RowRange, TimeAxis,
+};
 use crate::tr;
 
 /// What the chart shows beside the prepared lines.
@@ -25,6 +27,7 @@ pub struct View<'a> {
     /// Of the applications, in the same order.
     pub names: &'a [String],
     pub last_row: usize,
+    pub times: &'a TimeAxis,
     pub focused: Option<Focused<'a>>,
     pub placing: Option<ApplicationNumber>,
     pub visible: Visible,
@@ -92,8 +95,8 @@ impl Chart {
             .show_grid([false, true])
             .grid_color(colors.grid)
             .custom_y_axes(vec![AxisHints::new_y().label_spacing(theme::LABEL_SPACING)])
-            .x_axis_formatter(|mark, _| tr!("chart.row", row = mark.value))
-            .label_formatter(hover_text);
+            .x_axis_formatter(|mark, _| row_text(mark.value, view.times))
+            .label_formatter(|hover| hover_text(hover, view.times));
         // The ROI fills the height; brighter ones may be cut off.
         if let Some(range) = roi.and_then(value_range) {
             plot = plot.default_y_bounds(*range.start(), *range.end());
@@ -423,7 +426,7 @@ fn edges(first: usize, last: usize) -> std::ops::RangeInclusive<f64> {
     first as f64 - 0.5..=last as f64 + 0.5
 }
 
-fn hover_text(hover: &HoverPosition<'_>) -> Option<String> {
+fn hover_text(hover: &HoverPosition<'_>, times: &TimeAxis) -> Option<String> {
     match hover {
         HoverPosition::NearDataPoint {
             plot_name,
@@ -432,11 +435,27 @@ fn hover_text(hover: &HoverPosition<'_>) -> Option<String> {
         } => Some(tr!(
             "chart.point",
             name = plot_name,
-            row = position.x,
+            row = row_text(position.x, times),
             value = position.y : {:.1}
         )),
         HoverPosition::Elsewhere { .. } => None,
     }
+}
+
+/// Row as in Excel, which the user enters, and below it its time. Empty between
+/// two rows.
+fn row_text(row: f64, times: &TimeAxis) -> String {
+    if row < 0.0 || row.fract() != 0.0 {
+        return String::new();
+    }
+    let text = tr!("chart.row", row = row);
+    let Some(seconds) = times.at(row as usize) else {
+        return text;
+    };
+    // Recorded times are often a little off, e.g. 2.99998.
+    let decimals = usize::from((seconds - seconds.round()).abs() >= 0.05);
+    let seconds = format!("{seconds:.decimals$}");
+    format!("{text}\n{}", tr!("chart.seconds", seconds = seconds))
 }
 
 #[cfg(test)]
