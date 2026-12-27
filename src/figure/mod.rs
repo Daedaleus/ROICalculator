@@ -66,10 +66,12 @@ fn fonts() -> usvg::fontdb::Database {
     let family = fonts
         .faces()
         .find_map(|face| face.families.first().map(|(name, _)| name.clone()));
+    fonts.load_system_fonts();
+    // Afterwards: on Linux loading them sets a family from the configuration of
+    // the system, which may not be installed.
     if let Some(family) = family {
         fonts.set_sans_serif_family(family);
     }
-    fonts.load_system_fonts();
     fonts
 }
 
