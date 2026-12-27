@@ -41,11 +41,13 @@ pub struct RoiResult {
 }
 
 impl RoiResult {
-    /// Area under the curve; 0 without a response, `None` without times.
+    /// Area under the curve in percent of the baseline times seconds, so that
+    /// bright and dark cells are comparable, like the amplitude. 0 without a
+    /// response, `None` without times.
     pub fn auc(&self) -> Option<f64> {
         match self.correction {
             Some(Correction::NoResponse) => Some(0.0),
-            _ => self.area.map(|area| area.area),
+            _ => self.area.map(|area| PERCENT * area.area / self.baseline),
         }
     }
 }

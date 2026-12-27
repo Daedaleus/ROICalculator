@@ -99,11 +99,12 @@ pub fn roi_result(application: &Application, result: &RoiResult) -> String {
                 baseline = result.baseline : {:.1},
                 amplitude = result.amplitude : {:.1}
             );
-            match result.area {
-                Some(area) => tr!(
+            match result.area.zip(result.auc()) {
+                Some((area, auc)) => tr!(
                     "results.with_auc_rows",
                     result = text,
-                    auc = area.area : {:.0},
+                    auc = auc : {:.0},
+                    area = area.area : {:.0},
                     start = area.start.row,
                     end = area.end.row
                 ),

@@ -54,7 +54,7 @@ The sheet `Input` is read, or the first sheet if there is none with this name.
 | Base | Mean of the 40 rows before the start row |
 | Peak | Highest value from start to end row, both included |
 | norm Amp | 100 × (Peak − Base) / Base |
-| AUC | Area under the curve of the peak: signal above its own baseline over time (trapezoidal rule), in signal units × seconds |
+| AUC | Area under the curve of the peak: 100 × area / Base, in % · s. The area is the signal above its own baseline over time (trapezoidal rule) |
 | Mean norm Amp, Mean AUC | Mean of all evaluated ROIs for one application |
 
 The start must be at least row 42, so that there are 40 rows before it. A
@@ -63,8 +63,10 @@ range are skipped. For a peak corrected by hand the amplitude uses the chosen
 row; with *No response* the peak equals the base, amplitude and AUC are 0.
 Without times the AUC stays empty.
 
-The AUC follows *Integrate Peaks* of the Peak Analyzer in OriginPro, with the
-raw signal. The program finds the limits and the baseline itself:
+Divided by the base, like the amplitude, the AUC does not depend on how bright a
+cell is. The area itself follows *Integrate Peaks* of the Peak Analyzer in
+OriginPro with the raw signal; the program shows it below the chart for the
+highlighted ROI, to compare both. The program finds the limits and the baseline itself:
 
 - The peak ends on both sides where the mean of 3 rows is no longer above the
   noise. This may be outside of the start and end row.

@@ -21,13 +21,14 @@ fn zero_baseline_is_an_error() {
 
 #[test]
 fn area_belongs_to_the_used_peak() {
-    // Rows are 2 s apart: triangles over 4 s, only one of them counts.
+    // Rows are 2 s apart: triangles of 200 % and 150 % over 4 s, only one of
+    // them counts.
     let roi = roi(1, &values(100, &[(62, 30.0), (68, 25.0)]));
     let automatic = evaluate(&roi, 60, 70).unwrap();
-    assert_eq!(automatic.auc(), Some(40.0));
+    assert_eq!(automatic.auc(), Some(400.0));
     let correction = Some(Correction::Peak(68));
     let corrected = roi.evaluate_corrected(rows(60, 70), &times(100), correction);
-    assert_eq!(corrected.unwrap().auc(), Some(30.0));
+    assert_eq!(corrected.unwrap().auc(), Some(300.0));
 }
 
 #[test]
