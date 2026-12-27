@@ -36,6 +36,8 @@ pub enum Failure {
     Evaluation(EvaluationError),
     Write(WriteError),
     Figure(FigureError),
+    /// The ROI has gaps in the rows of the first application.
+    NoSignal,
     WorkerStopped,
 }
 
@@ -48,6 +50,7 @@ impl Failure {
             Failure::Evaluation(error) => present::evaluation_error(error),
             Failure::Write(error) => present::write_error(error),
             Failure::Figure(error) => present::figure_error(error),
+            Failure::NoSignal => tr!("error.no_signal"),
             Failure::WorkerStopped => tr!("error.worker_stopped"),
         }
     }

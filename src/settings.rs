@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::figure::{ScaleBar, Style};
 use crate::i18n::Language;
 
 /// Increase when the stored format changes, and migrate older versions.
@@ -18,6 +19,39 @@ pub struct Settings {
     /// Rises below this many percent of the baseline count as no response.
     #[serde(default = "default_response_limit")]
     pub response_limit: f64,
+    #[serde(default)]
+    pub figure: FigureSettings,
+}
+
+/// Look of saved images.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct FigureSettings {
+    pub axes: bool,
+    pub scale_bar: bool,
+    /// Also kept while the scale bar is off.
+    pub scale: ScaleBar,
+}
+
+impl FigureSettings {
+    pub fn style(&self) -> Style {
+        Style {
+            axes: self.axes,
+            scale_bar: self.scale_bar.then_some(self.scale),
+        }
+    }
+}
+
+impl Default for FigureSettings {
+    fn default() -> Self {
+        Self {
+            axes: true,
+            scale_bar: false,
+            scale: ScaleBar {
+                minutes: 5.0,
+                percent: 20.0,
+            },
+        }
+    }
 }
 
 impl Default for Settings {
@@ -26,6 +60,7 @@ impl Default for Settings {
             version: VERSION,
             language: Language::default(),
             response_limit: DEFAULT_RESPONSE_LIMIT,
+            figure: FigureSettings::default(),
         }
     }
 }

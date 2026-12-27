@@ -110,9 +110,15 @@ them with the next measurement added.
 ### Graph as image
 
 *Save graph as image* writes the mean signal of the evaluated ROIs with its
-standard error (SEM) as PNG (300 dpi at 180 mm width) or SVG. The signal is
-ΔF/F₀ in percent; F₀ is the base of the **first** application for the whole
-recording.
+standard error (SEM), or the highlighted ROI as a single example, as PNG
+(300 dpi at 180 mm width) or SVG. Axes and a scale bar can be switched on and
+off separately. The scale bar shows minutes and percent of the signal; it is
+before the first application, and the graph starts earlier if it needs more
+space there. Its time comes from the time column of the
+table and is left out without one.
+
+The signal is ΔF/F₀ in percent; F₀ is the base of the **first** application for
+the whole recording.
 
 The peaks in the graph are lower than the mean `norm Amp`: the graph is the mean
 of all cells at one moment, and they do not reach their peak at the same time.

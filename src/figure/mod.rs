@@ -1,12 +1,14 @@
-//! Image of the mean signal for papers and talks. `svg` draws it; the PNG file
+//! Image of a signal for papers and talks. `svg` draws it; the PNG file
 //! is rendered from the same drawing. Texts are English in every interface
 //! language, like those of the Excel file.
 
+mod scale_bar;
 mod svg;
 
 use std::path::Path;
 
 use resvg::{tiny_skia, usvg};
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::evaluation::Trace;
@@ -18,10 +20,26 @@ pub const SVG_EXTENSION: &str = "svg";
 /// journal).
 const PNG_WIDTH: f32 = 2126.0;
 
+/// Parts of the image besides the signal and the applications.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Style {
+    pub axes: bool,
+    pub scale_bar: Option<ScaleBar>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ScaleBar {
+    pub minutes: f64,
+    /// Of the signal, which is in percent of the baseline.
+    pub percent: f64,
+}
+
 #[derive(Debug, Error)]
 pub enum FigureError {
     #[error("the file has to end with .png or .svg")]
     UnknownFormat,
+    #[error("the scale bar does not fit into the image")]
+    ScaleBarSize,
     #[error("could not draw the image: {0}")]
     Draw(String),
     #[error("could not write the file: {0}")]
@@ -29,12 +47,12 @@ pub enum FigureError {
 }
 
 /// Saves the image in the format of the file extension.
-pub fn save(trace: &Trace, path: &Path) -> Result<(), FigureError> {
+pub fn save(trace: &Trace, style: Style, path: &Path) -> Result<(), FigureError> {
     let extension = path.extension().unwrap_or_default().to_string_lossy();
     // Build everything first, so that an error leaves an existing file as it is.
     let content = match extension.to_lowercase().as_str() {
-        SVG_EXTENSION => svg::draw(trace).into_bytes(),
-        PNG_EXTENSION => png(&svg::draw(trace))?,
+        SVG_EXTENSION => svg::draw(trace, style)?.into_bytes(),
+        PNG_EXTENSION => png(&svg::draw(trace, style)?)?,
         _ => return Err(FigureError::UnknownFormat),
     };
     std::fs::write(path, content)?;

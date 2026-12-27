@@ -3,11 +3,12 @@
 use eframe::egui::{Button, Grid, Slider, Ui};
 
 use super::chart::{ChartEvent, Focused};
-use super::molecules::{ApplicationChange, RoiChange};
+use super::molecules::{ApplicationChange, FigureChange, RoiChange};
 use super::state::{Focus, Loaded, MAX_APPLICATIONS, State};
 use super::{atoms, molecules};
-use crate::evaluation::{ApplicationNumber, Correction, RowRange};
+use crate::evaluation::{ApplicationNumber, Correction, RoiNumber, RowRange};
 use crate::i18n::Language;
+use crate::settings::FigureSettings;
 use crate::{present, tr};
 
 const GITHUB_LABEL: &str = "GitHub";
@@ -31,8 +32,9 @@ pub enum Action {
     Export,
     /// Add the results to an earlier file.
     Append,
-    /// Save an image of the mean signal.
-    SaveFigure,
+    SetFigure(FigureSettings),
+    /// Save an image of one ROI, or of the mean.
+    SaveFigure(Option<RoiNumber>),
 }
 
 /// Link to the project and choice of the language.
@@ -155,7 +157,7 @@ fn signal(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
 }
 
 /// Progress, error or results of the last job.
-pub fn results(ui: &mut Ui, state: &State) -> Option<Action> {
+pub fn results(ui: &mut Ui, state: &State, figure: FigureSettings) -> Option<Action> {
     if state.is_busy() {
         ui.horizontal(|ui| {
             ui.spinner();
@@ -177,21 +179,20 @@ pub fn results(ui: &mut Ui, state: &State) -> Option<Action> {
                 .button(tr!("results.append"))
                 .on_hover_text(tr!("results.append_help"))
                 .clicked();
-            let figure = ui
-                .button(tr!("results.figure"))
-                .on_hover_text(tr!("results.figure_help"))
-                .clicked();
             if append {
                 Some(Action::Append)
-            } else if figure {
-                Some(Action::SaveFigure)
             } else {
                 export.then_some(Action::Export)
             }
         })
         .inner;
+    let focused = state.loaded().and_then(|loaded| loaded.focused);
+    let figure = molecules::figure(ui, figure, focused).map(|change| match change {
+        FigureChange::Settings(settings) => Action::SetFigure(settings),
+        FigureChange::Save(roi) => Action::SaveFigure(roi),
+    });
     if let Some(file) = state.exported() {
         ui.label(tr!("results.exported", file = file.display()));
     }
-    action
+    action.or(figure)
 }
