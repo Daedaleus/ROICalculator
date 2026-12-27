@@ -1,25 +1,6 @@
-use calamine::{Data, Reader, Xlsx, open_workbook};
-
+use super::layout::*;
 use super::*;
-use crate::testutil::{corrected_report, report};
-
-fn rows(path: &Path, sheet: &str) -> Vec<Vec<String>> {
-    let mut workbook: Xlsx<_> = open_workbook(path).unwrap();
-    let range = workbook.worksheet_range(sheet).unwrap();
-    range
-        .rows()
-        .map(|row| row.iter().map(Data::to_string).collect())
-        .collect()
-}
-
-fn formulas(path: &Path, sheet: &str) -> Vec<String> {
-    let mut workbook: Xlsx<_> = open_workbook(path).unwrap();
-    let range = workbook.worksheet_formula(sheet).unwrap();
-    range
-        .used_cells()
-        .map(|(_, _, text)| text.clone())
-        .collect()
-}
+use crate::testutil::{corrected_report, report, sheet_formulas as formulas, sheet_rows as rows};
 
 fn written(report: &Report) -> (tempfile::TempDir, std::path::PathBuf) {
     let directory = tempfile::tempdir().unwrap();
@@ -87,10 +68,10 @@ fn amplitudes_are_formulas() {
     assert_eq!(
         formulas(&path, "Applications"),
         [
-            "AVERAGE(Results!E3:E4)",
-            "AVERAGE(Results!F3:F4)",
-            "AVERAGE(Results!I3:I4)",
-            "AVERAGE(Results!J3:J4)"
+            "AVERAGE('Results'!E3:E4)",
+            "AVERAGE('Results'!F3:F4)",
+            "AVERAGE('Results'!I3:I4)",
+            "AVERAGE('Results'!J3:J4)"
         ]
     );
 }
@@ -99,20 +80,21 @@ fn amplitudes_are_formulas() {
 fn applications_sheet_shows_rows_and_excluded_rois() {
     let (_directory, path) = written(&report());
     let applications = rows(&path, "Applications");
-    assert_eq!(applications[0], APPLICATIONS_HEADER);
+    assert_eq!(applications[0][..2], ["Measurement", "experiment 1"]);
+    assert_eq!(applications[1], APPLICATIONS_HEADER);
     assert_eq!(
-        applications[1],
+        applications[2],
         ["Substance A", "42", "50", "2-41", "42-50", "200", "400"]
     );
-    assert_eq!(applications[4][..2], [RESPONSE_LIMIT_LABEL, "0"]);
-    assert_eq!(applications[6][..2], ["Excluded ROIs", "2"]);
+    assert_eq!(applications[5][..2], [RESPONSE_LIMIT_LABEL, "0"]);
+    assert_eq!(applications[7][..2], ["Excluded ROIs", "2"]);
 
     let complete = Report {
         excluded: Vec::new(),
         ..report()
     };
     let (_directory, path) = written(&complete);
-    assert_eq!(rows(&path, "Applications").len(), 5);
+    assert_eq!(rows(&path, "Applications").len(), 6);
 }
 
 #[test]
@@ -126,17 +108,17 @@ fn areas_stay_empty_without_times() {
     }
     let (_directory, path) = written(&report);
     assert_eq!(rows(&path, "Results")[2][5], "");
-    assert_eq!(rows(&path, "Applications")[1][6], "");
+    assert_eq!(rows(&path, "Applications")[2][6], "");
 }
 
 #[test]
 fn corrections_are_listed_below_the_applications() {
     let (_directory, path) = written(&corrected_report());
     let applications = rows(&path, "Applications");
-    assert_eq!(applications[6][..2], ["Excluded ROIs", "2"]);
-    assert_eq!(applications[8][..3], CORRECTIONS_HEADER);
-    assert_eq!(applications[9][..3], ["Substance A", "3", NO_RESPONSE]);
-    assert_eq!(applications[10][..3], ["Application 2", "1", "92"]);
+    assert_eq!(applications[7][..2], ["Excluded ROIs", "2"]);
+    assert_eq!(applications[9][..3], CORRECTIONS_HEADER);
+    assert_eq!(applications[10][..3], ["Substance A", "3", NO_RESPONSE]);
+    assert_eq!(applications[11][..3], ["Application 2", "1", "92"]);
     assert_eq!(rows(&path, "Results")[3][2..5], ["10", "10", "0"]);
 }
 

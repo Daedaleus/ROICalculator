@@ -134,6 +134,7 @@ impl RoiCalculator {
             Action::StartOver => self.state.start_over(),
             Action::Evaluate => self.state.evaluate(),
             Action::Export => self.export(),
+            Action::Append => self.append(),
         }
     }
 
@@ -167,6 +168,28 @@ impl RoiCalculator {
             .show();
         match choice {
             Ok(Some(output)) => self.submit(Job::Export {
+                report,
+                input,
+                output,
+            }),
+            Ok(None) => {}
+            Err(error) => self.state.fail(Failure::Dialog(error)),
+        }
+    }
+
+    fn append(&mut self) {
+        let (Some(loaded), Some(report)) = (self.state.loaded(), self.state.report()) else {
+            return;
+        };
+        let input = loaded.file.clone();
+        let report = report.clone();
+        let choice = DialogBuilder::file()
+            .set_title(tr!("results.append"))
+            .add_filter(tr!("file.excel"), [workbook::EXPORT_EXTENSION])
+            .open_single_file()
+            .show();
+        match choice {
+            Ok(Some(output)) => self.submit(Job::Append {
                 report,
                 input,
                 output,

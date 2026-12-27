@@ -31,5 +31,15 @@ fn loads_and_exports_in_the_background() {
     };
     assert_eq!(saved, output);
     assert!(output.exists());
+
+    worker.submit(Job::Append {
+        report: report(),
+        input: directory.path().join("other.xlsx"),
+        output: output.clone(),
+    });
+    let Message::Exported(Ok(saved)) = worker.messages.recv_timeout(TIMEOUT).unwrap() else {
+        panic!("extended file expected");
+    };
+    assert_eq!(saved, output);
     assert!(!worker.is_stopped());
 }

@@ -2,6 +2,7 @@
 
 use std::path::Path;
 
+use calamine::{Data, Reader, Xlsx, open_workbook};
 use rust_xlsxwriter::Workbook;
 
 use crate::evaluation::{
@@ -115,4 +116,24 @@ pub fn biff2_file(cells: &[Vec<u8>]) -> Vec<u8> {
 fn biff2_record(kind: u16, data: &[u8]) -> Vec<u8> {
     let length = u16::try_from(data.len()).unwrap();
     [&kind.to_le_bytes()[..], &length.to_le_bytes(), data].concat()
+}
+
+/// All cells of a sheet as text.
+pub fn sheet_rows(path: &Path, sheet: &str) -> Vec<Vec<String>> {
+    let mut workbook: Xlsx<_> = open_workbook(path).unwrap();
+    let range = workbook.worksheet_range(sheet).unwrap();
+    range
+        .rows()
+        .map(|row| row.iter().map(Data::to_string).collect())
+        .collect()
+}
+
+/// All formulas of a sheet, row by row.
+pub fn sheet_formulas(path: &Path, sheet: &str) -> Vec<String> {
+    let mut workbook: Xlsx<_> = open_workbook(path).unwrap();
+    let range = workbook.worksheet_formula(sheet).unwrap();
+    range
+        .used_cells()
+        .map(|(_, _, text)| text.clone())
+        .collect()
 }

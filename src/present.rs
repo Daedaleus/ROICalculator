@@ -63,6 +63,11 @@ pub fn read_error(error: &ReadError) -> String {
 
 pub fn write_error(error: &WriteError) -> String {
     match error {
+        WriteError::Extend(cause) => tr!("error.extend", cause = cause),
+        WriteError::OtherColumns => tr!("error.other_columns"),
+        WriteError::AlreadyContained { measurement } => {
+            tr!("error.already_contained", measurement = measurement)
+        }
         WriteError::OverwritesInput => tr!("error.overwrites_input"),
         WriteError::Excel(cause) => tr!("error.write_file", cause = cause),
         WriteError::Io(cause) => tr!("error.write_file", cause = cause),

@@ -18,6 +18,12 @@ pub enum Job {
         input: PathBuf,
         output: PathBuf,
     },
+    /// Adds the report to an existing file with results.
+    Append {
+        report: Report,
+        input: PathBuf,
+        output: PathBuf,
+    },
 }
 
 pub enum Message {
@@ -92,6 +98,14 @@ fn run(job: Job) -> Message {
             output,
         } => {
             let written = workbook::write_report(&report, &input, &output);
+            Message::Exported(written.map(|()| output).map_err(Failure::Write))
+        }
+        Job::Append {
+            report,
+            input,
+            output,
+        } => {
+            let written = workbook::append_report(&report, &input, &output);
             Message::Exported(written.map(|()| output).map_err(Failure::Write))
         }
     }

@@ -29,6 +29,8 @@ pub enum Action {
     StartOver,
     Evaluate,
     Export,
+    /// Add the results to an earlier file.
+    Append,
 }
 
 /// Link to the project and choice of the language.
@@ -163,9 +165,22 @@ pub fn results(ui: &mut Ui, state: &State) -> Option<Action> {
     for application in &report.applications {
         ui.label(present::application_result(application));
     }
-    let export = ui.button(tr!("results.export")).clicked();
+    let action = ui
+        .horizontal(|ui| {
+            let export = ui.button(tr!("results.export")).clicked();
+            let append = ui
+                .button(tr!("results.append"))
+                .on_hover_text(tr!("results.append_help"))
+                .clicked();
+            if append {
+                Some(Action::Append)
+            } else {
+                export.then_some(Action::Export)
+            }
+        })
+        .inner;
     if let Some(file) = state.exported() {
         ui.label(tr!("results.exported", file = file.display()));
     }
-    export.then_some(Action::Export)
+    action
 }
