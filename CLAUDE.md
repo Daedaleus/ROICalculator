@@ -1,6 +1,8 @@
 # Notes for working on this project
 
-Purpose, table layout and calculation: [README.md](README.md). Building, commit
+Purpose and table layout: [README.md](README.md). Calculation:
+[docs/calculation.md](docs/calculation.md), export and images:
+[docs/results.md](docs/results.md). Building, commit
 format and releases: [CONTRIBUTING.md](CONTRIBUTING.md). Open items are GitHub
 issues, created after the forms in `.github/ISSUE_TEMPLATE/`.
 
@@ -49,7 +51,7 @@ folders. Before every commit `mise run check`; `mise run coverage` requires
 ## Pitfalls
 
 - Start and end are row numbers as Excel shows them, without any offset. This
-  differs on purpose from v0.1.0 and the Python predecessor RoiCalc.
+  differs on purpose from v0.1.0.
 - Saved evaluations are found by `Measurement::fingerprint`: changing it loses
   the stored inputs of all users.
 - Users leave ROIs out on purpose. The others keep their number, and the export
