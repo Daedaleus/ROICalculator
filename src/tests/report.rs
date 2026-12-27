@@ -1,5 +1,7 @@
 use super::*;
-use crate::testutil::{application, measurement, report, roi, rows, times, values};
+use crate::testutil::{
+    application, corrected_report, measurement, report, roi, rows, times, values,
+};
 
 #[test]
 fn evaluates_every_included_roi_for_every_application() {
@@ -26,7 +28,7 @@ fn evaluates_every_included_roi_for_every_application() {
 fn needs_an_included_roi() {
     let all = [1, 2, 3].map(RoiNumber).into();
     assert_eq!(
-        evaluate(&measurement(), &all, &[]),
+        evaluate(&measurement(), &all, &Corrections::default(), &[]),
         Err(EvaluationError::NoRois)
     );
 }
@@ -41,9 +43,26 @@ fn error_names_application_and_roi() {
         application(1, "", rows(42, 50)),
         application(2, "", rows(60, 70)),
     ];
-    let error = evaluate(&measurement, &BTreeSet::new(), &applications).unwrap_err();
+    let error = evaluate(
+        &measurement,
+        &BTreeSet::new(),
+        &Corrections::default(),
+        &applications,
+    )
+    .unwrap_err();
     assert_eq!(
         error.to_string(),
         "application 2, ROI 4: the table ends at row 60"
     );
+}
+
+#[test]
+fn corrections_change_means_and_are_listed() {
+    let report = corrected_report();
+    assert_eq!(report.applications[0].mean_amplitude, 50.0);
+    let corrected: Vec<_> = report
+        .corrected()
+        .map(|(application, roi, _)| (application.number.0, roi.0))
+        .collect();
+    assert_eq!(corrected, [(1, 3), (2, 1)]);
 }

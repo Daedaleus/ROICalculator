@@ -6,30 +6,27 @@ use std::path::PathBuf;
 use super::chart::Chart;
 use super::worker::Message;
 use crate::evaluation::{
-    Application, ApplicationNumber, EvaluationError, FIRST_ROW, Measurement, Report, Roi,
-    RoiNumber, RoiResult, RowRange, RowRangeError, TimeAxis, evaluate,
+    Application, ApplicationNumber, BASELINE_ROWS, Correction, Corrections, EvaluationError,
+    Measurement, Report, Roi, RoiNumber, RoiResult, RowRange, RowRangeError, evaluate,
 };
+use crate::saved::{ApplicationInput, SavedEvaluation, SavedEvaluations};
 use crate::workbook::{ReadError, WriteError};
 use crate::{present, tr};
 
 pub const MAX_APPLICATIONS: usize = 20;
 
-/// Name, start and end of an application as typed.
-#[derive(Debug, Default, Clone)]
-pub struct ApplicationInput {
-    pub name: String,
-    pub start: String,
-    pub end: String,
-}
+/// Rows of an application placed in the chart, to be adjusted there.
+const PLACED_ROWS: usize = 60;
 
-impl ApplicationInput {
-    fn application(&self, number: ApplicationNumber) -> Result<Application, RowRangeError> {
-        Ok(Application {
-            number,
-            name: self.name.clone(),
-            rows: RowRange::parse(&self.start, &self.end)?,
-        })
-    }
+fn application(
+    input: &ApplicationInput,
+    number: ApplicationNumber,
+) -> Result<Application, RowRangeError> {
+    Ok(Application {
+        number,
+        name: input.name.clone(),
+        rows: RowRange::parse(&input.start, &input.end)?,
+    })
 }
 
 #[derive(Debug)]
@@ -64,11 +61,14 @@ pub enum Focus {
     Next,
 }
 
-/// A loaded table with the ROIs left out by the user.
+/// A loaded table with the decisions of the user.
 pub struct Loaded {
     pub file: PathBuf,
     pub measurement: Measurement,
     pub excluded: BTreeSet<RoiNumber>,
+    pub corrections: Corrections,
+    /// The inputs come from an earlier evaluation.
+    pub restored: bool,
     /// ROI that stands out in the chart; may be an excluded one.
     pub focused: Option<RoiNumber>,
     /// Prepared lines, renewed when the selection changes.
@@ -76,12 +76,16 @@ pub struct Loaded {
 }
 
 impl Loaded {
-    fn new(file: PathBuf, measurement: Measurement, excluded: BTreeSet<RoiNumber>) -> Self {
-        let chart = Chart::new(&measurement, &excluded);
+    fn new(file: PathBuf, measurement: Measurement, saved: Option<SavedEvaluation>) -> Self {
+        let restored = saved.is_some();
+        let saved = saved.unwrap_or_default();
+        let chart = Chart::new(&measurement, &saved.excluded);
         Self {
             file,
             measurement,
-            excluded,
+            excluded: saved.excluded,
+            corrections: saved.corrections,
+            restored,
             focused: None,
             chart,
         }
@@ -120,6 +124,7 @@ pub struct State {
     exported: Option<PathBuf>,
     failure: Option<Failure>,
     busy: bool,
+    saved: SavedEvaluations,
 }
 
 impl Default for State {
@@ -131,59 +136,12 @@ impl Default for State {
             exported: None,
             failure: None,
             busy: false,
+            saved: SavedEvaluations::default(),
         }
     }
 }
 
 impl State {
-    /// Generated data for the screenshot.
-    pub fn example() -> Self {
-        const ROWS: usize = 400;
-        const ROIS: usize = 12;
-        const APPLICATIONS: [(&str, usize, usize); 2] =
-            [("Substance A", 80, 130), ("Substance B", 240, 290)];
-
-        let value = |roi: usize, row: usize| {
-            let rise: f64 = APPLICATIONS
-                .iter()
-                .filter(|(_, start, _)| row >= *start)
-                .map(|(_, start, _)| {
-                    let since = (row - start) as f64;
-                    (since / 6.0).min(1.0) * (-since / 40.0).exp()
-                })
-                .sum();
-            let noise = ((row * (roi * 7 + 3)) % 11) as f64 - 5.0;
-            Some(100.0 + 8.0 * roi as f64 + rise * 15.0 * roi as f64 + noise * 0.6)
-        };
-        let rois = (1..=ROIS)
-            .map(|roi| {
-                let values = (FIRST_ROW..FIRST_ROW + ROWS).map(|row| value(roi, row));
-                Roi::new(RoiNumber(roi), values.collect())
-            })
-            .collect();
-        let times = TimeAxis::new((0..ROWS).map(|index| Some(index as f64)).collect());
-        let inputs = APPLICATIONS
-            .map(|(name, start, end)| ApplicationInput {
-                name: name.to_owned(),
-                start: start.to_string(),
-                end: end.to_string(),
-            })
-            .to_vec();
-        let excluded = BTreeSet::from([RoiNumber(1)]);
-        let mut state = Self {
-            loaded: Some(Loaded::new(
-                "experiment.xls".into(),
-                Measurement { rois, times },
-                excluded,
-            )),
-            inputs,
-            ..Self::default()
-        };
-        state.focus(Focus::Roi(RoiNumber(9)));
-        state.evaluate();
-        state
-    }
-
     pub fn loaded(&self) -> Option<&Loaded> {
         self.loaded.as_ref()
     }
@@ -212,12 +170,54 @@ impl State {
         self.busy
     }
 
+    /// State with the evaluations of earlier sessions.
+    pub fn new(saved: SavedEvaluations) -> Self {
+        Self {
+            saved,
+            ..Self::default()
+        }
+    }
+
+    /// Closes the table; its evaluation can be continued after loading it
+    /// again.
     pub fn reset(&mut self) {
-        *self = Self::default();
+        self.remember();
+        *self = Self::new(std::mem::take(&mut self.saved));
+    }
+
+    /// All evaluations including the current one.
+    pub fn saved(&mut self) -> &SavedEvaluations {
+        self.remember();
+        &self.saved
+    }
+
+    fn remember(&mut self) {
+        if let Some(loaded) = &self.loaded {
+            let evaluation = SavedEvaluation {
+                applications: self.inputs.clone(),
+                excluded: loaded.excluded.clone(),
+                corrections: loaded.corrections.clone(),
+            };
+            self.saved
+                .store(loaded.measurement.fingerprint(), evaluation);
+        }
+    }
+
+    /// Starts the evaluation of the loaded table from the beginning.
+    pub fn start_over(&mut self) {
+        self.inputs = vec![ApplicationInput::default()];
+        if let Some(loaded) = &mut self.loaded {
+            loaded.corrections = Corrections::default();
+            loaded.restored = false;
+        }
+        self.include_all(true);
     }
 
     pub fn set_application_count(&mut self, count: usize) {
         self.inputs.resize(count, ApplicationInput::default());
+        if let Some(loaded) = &mut self.loaded {
+            loaded.corrections.truncate(ApplicationNumber(count));
+        }
         self.discard_results();
     }
 
@@ -245,6 +245,42 @@ impl State {
         self.discard_results();
     }
 
+    /// Corrects the peak of the focused ROI; `None` returns to the automatic
+    /// one.
+    pub fn correct(&mut self, application: ApplicationNumber, correction: Option<Correction>) {
+        if let Some(loaded) = &mut self.loaded
+            && let Some(roi) = loaded.focused
+        {
+            loaded.corrections.set(application, roi, correction);
+        }
+        self.discard_results();
+    }
+
+    pub fn set_rows(&mut self, application: ApplicationNumber, rows: RowRange) {
+        if let Some(input) = self.inputs.get_mut(application.0 - 1) {
+            input.start = rows.start().to_string();
+            input.end = rows.end().to_string();
+        }
+        self.discard_results();
+    }
+
+    /// Gives an application rows after all others, to be adjusted in the
+    /// chart.
+    pub fn place(&mut self, application: ApplicationNumber) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        let last_row = loaded.measurement.last_row();
+        let after = self.valid_rows().map(|(_, rows)| rows.end()).max();
+        let start = after.map_or(RowRange::MIN_START, |row| row + BASELINE_ROWS + 1);
+        let start = start.min(last_row.saturating_sub(PLACED_ROWS));
+        let start = start.max(RowRange::MIN_START);
+        // Fails only if the table is too short for any application.
+        if let Ok(rows) = RowRange::new(start, last_row.min(start + PLACED_ROWS)) {
+            self.set_rows(application, rows);
+        }
+    }
+
     pub fn focus(&mut self, focus: Focus) {
         if let Some(loaded) = &mut self.loaded {
             loaded.focus(focus);
@@ -262,8 +298,10 @@ impl State {
         (1..)
             .zip(&self.inputs)
             .filter_map(|(number, input)| {
-                let application = input.application(ApplicationNumber(number)).ok()?;
-                let result = roi.evaluate(application.rows, &loaded.measurement.times);
+                let application = application(input, ApplicationNumber(number)).ok()?;
+                let correction = loaded.corrections.get(application.number, roi.number);
+                let times = &loaded.measurement.times;
+                let result = roi.evaluate_corrected(application.rows, times, correction);
                 Some((application, result.ok()?))
             })
             .collect()
@@ -282,18 +320,17 @@ impl State {
             .zip(1..)
             .map(|(input, number)| {
                 let number = ApplicationNumber(number);
-                input
-                    .application(number)
-                    .map_err(|error| Failure::RowRange(number, error))
+                application(input, number).map_err(|error| Failure::RowRange(number, error))
             })
             .collect()
     }
 
     /// Ranges that are already complete, to mark them in the chart.
-    pub fn valid_rows(&self) -> impl Iterator<Item = RowRange> {
-        self.inputs
-            .iter()
-            .filter_map(|input| RowRange::parse(&input.start, &input.end).ok())
+    pub fn valid_rows(&self) -> impl Iterator<Item = (ApplicationNumber, RowRange)> {
+        (1..).zip(&self.inputs).filter_map(|(number, input)| {
+            let rows = RowRange::parse(&input.start, &input.end).ok()?;
+            Some((ApplicationNumber(number), rows))
+        })
     }
 
     /// Fast enough for the interface thread: a few sums per ROI.
@@ -303,8 +340,13 @@ impl State {
             return;
         };
         let report = self.applications().and_then(|applications| {
-            evaluate(&loaded.measurement, &loaded.excluded, &applications)
-                .map_err(Failure::Evaluation)
+            evaluate(
+                &loaded.measurement,
+                &loaded.excluded,
+                &loaded.corrections,
+                &applications,
+            )
+            .map_err(Failure::Evaluation)
         });
         match report {
             Ok(report) => self.report = Some(report),
@@ -331,7 +373,14 @@ impl State {
         match message {
             Message::Loaded(Ok((file, measurement))) => {
                 self.discard_results();
-                self.loaded = Some(Loaded::new(file, measurement, BTreeSet::new()));
+                self.remember();
+                let saved = self.saved.get(measurement.fingerprint()).cloned();
+                // Without saved ones the inputs stay: measurements in a row
+                // often have the same applications.
+                if let Some(saved) = &saved {
+                    self.inputs = saved.applications.clone();
+                }
+                self.loaded = Some(Loaded::new(file, measurement, saved));
             }
             Message::Exported(Ok(file)) => self.exported = Some(file),
             Message::Loaded(Err(failure)) | Message::Exported(Err(failure)) => self.fail(failure),

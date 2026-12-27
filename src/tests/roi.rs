@@ -10,7 +10,7 @@ fn amplitude_is_the_rise_in_percent_of_the_baseline() {
     let data = values(100, &[(65, 15.0), (67, 15.0)]);
     let result = evaluate(&roi(1, &data), 60, 70).unwrap();
     assert_eq!(result.amplitude, 50.0);
-    assert_eq!(result.peak_row, 65, "first row with the peak");
+    assert_eq!(result.peak_row, Some(65), "first row with the peak");
 }
 
 #[test]
@@ -87,4 +87,31 @@ fn points_carry_their_table_row() {
     let roi = Roi::new(RoiNumber(1), vec![Some(1.0), None, Some(3.0)]);
     assert_eq!(roi.points().collect::<Vec<_>>(), [(2, 1.0), (4, 3.0)]);
     assert_eq!(roi.last_row(), 4);
+}
+
+#[test]
+fn corrections_replace_the_highest_value() {
+    let roi = roi(1, &values(100, &[(62, 30.0), (68, 25.0)]));
+    let corrected = |correction| {
+        roi.evaluate_corrected(rows(60, 70), &times(100), Some(correction))
+            .unwrap()
+    };
+    let peak = corrected(Correction::Peak(68));
+    assert_eq!(
+        (peak.peak, peak.peak_row, peak.amplitude),
+        (25.0, Some(68), 150.0)
+    );
+    assert!(peak.correction.is_some());
+
+    let none = corrected(Correction::NoResponse);
+    assert_eq!((none.peak, none.peak_row), (none.baseline, None));
+    assert_eq!((none.amplitude, none.auc), (0.0, Some(0.0)));
+}
+
+#[test]
+fn corrected_peaks_outside_of_the_application_do_not_count() {
+    let roi = roi(1, &values(100, &[(62, 30.0)]));
+    let correction = Some(Correction::Peak(71));
+    let result = roi.evaluate_corrected(rows(60, 70), &times(100), correction);
+    assert_eq!(result, evaluate(&roi, 60, 70));
 }

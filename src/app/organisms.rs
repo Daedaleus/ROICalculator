@@ -2,11 +2,11 @@
 
 use eframe::egui::{Button, Grid, Slider, Ui};
 
-use super::chart::Focused;
-use super::molecules::RoiChange;
+use super::chart::{ChartEvent, Focused};
+use super::molecules::{ApplicationChange, RoiChange};
 use super::state::{Focus, Loaded, MAX_APPLICATIONS, State};
 use super::{atoms, molecules};
-use crate::evaluation::ApplicationNumber;
+use crate::evaluation::{ApplicationNumber, Correction, RowRange};
 use crate::i18n::Language;
 use crate::{present, tr};
 
@@ -18,6 +18,11 @@ pub enum Action {
     Reset,
     ChangeRois(RoiChange),
     Focus(Focus),
+    /// Of the focused ROI; `None` returns to the automatic peak.
+    Correct(ApplicationNumber, Option<Correction>),
+    SetRows(ApplicationNumber, RowRange),
+    Place(ApplicationNumber),
+    StartOver,
     Evaluate,
     Export,
 }
@@ -50,6 +55,14 @@ pub fn form(ui: &mut Ui, state: &mut State) -> Option<Action> {
         }
     });
     if let Some(loaded) = state.loaded() {
+        if loaded.restored {
+            ui.horizontal(|ui| {
+                ui.label(tr!("saved.restored"));
+                if ui.small_button(tr!("saved.discard")).clicked() {
+                    action = Some(Action::StartOver);
+                }
+            });
+        }
         atoms::section_separator(ui);
         action = signal(ui, state, loaded).or(action);
     }
@@ -60,13 +73,19 @@ pub fn form(ui: &mut Ui, state: &mut State) -> Option<Action> {
     if ui.add(slider).changed() {
         state.set_application_count(count);
     }
-    let mut changed = false;
+    let has_chart = state.loaded().is_some();
+    let mut edited = false;
     Grid::new("applications").show(ui, |ui| {
         for (input, number) in state.inputs_mut().iter_mut().zip(1..) {
-            changed |= molecules::application(ui, ApplicationNumber(number), input);
+            let number = ApplicationNumber(number);
+            match molecules::application(ui, number, input, has_chart) {
+                Some(ApplicationChange::Edited) => edited = true,
+                Some(ApplicationChange::Place) => action = Some(Action::Place(number)),
+                None => {}
+            }
         }
     });
-    if changed {
+    if edited {
         state.discard_results();
     }
     atoms::section_separator(ui);
@@ -87,12 +106,25 @@ fn signal(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
         roi,
         results: results.iter().map(|(_, result)| result).collect(),
     });
-    loaded.chart.show(ui, state.valid_rows(), focused);
+    let applications: Vec<_> = state.valid_rows().collect();
+    let last_row = loaded.measurement.last_row();
+    let chart = loaded
+        .chart
+        .show(ui, &applications, last_row, focused.as_ref())
+        .map(|event| match event {
+            ChartEvent::Rows(application, rows) => Action::SetRows(application, rows),
+            ChartEvent::Peak(application, row) => {
+                Action::Correct(application, Some(Correction::Peak(row)))
+            }
+        });
+    let mut correction = None;
     for (application, result) in &results {
-        ui.label(present::roi_result(application, result));
+        if let Some(new) = molecules::roi_result(ui, application, result) {
+            correction = Some(Action::Correct(application.number, new));
+        }
     }
     ui.small(tr!("chart.help"));
-    change.or(focus)
+    change.or(focus).or(chart).or(correction)
 }
 
 /// Progress, error or results of the last job.

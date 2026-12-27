@@ -48,3 +48,15 @@ fn needs_enough_rows_for_the_baseline() {
         Err(RowRangeError::BaselineTooShort { start: 41 })
     );
 }
+
+#[test]
+fn edges_move_only_as_far_as_possible() {
+    let rows = RowRange::new(60, 80).unwrap();
+    let edges = |rows: RowRange| (rows.start(), rows.end());
+    assert_eq!(edges(rows.with_start(70)), (70, 80));
+    assert_eq!(edges(rows.with_start(0)), (RowRange::MIN_START, 80));
+    assert_eq!(edges(rows.with_start(90)), (80, 80));
+    assert_eq!(edges(rows.with_end(75, 100)), (60, 75));
+    assert_eq!(edges(rows.with_end(50, 100)), (60, 60));
+    assert_eq!(edges(rows.with_end(101, 100)), (60, 100));
+}

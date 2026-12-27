@@ -28,11 +28,11 @@ point inwards: `app` > `workbook` > `evaluation`.
 
 | Module | Purpose |
 |---|---|
-| `evaluation/` | Domain logic without files or interface: `rows` (range of an application), `roi` (baseline, peak, amplitude, area), `measurement` (all ROIs and times of a table), `report` (all ROIs and applications) |
+| `evaluation/` | Domain logic without files or interface: `rows` (range of an application), `roi` (baseline, peak, amplitude, area), `measurement` (all ROIs and times of a table), `correction` (peaks corrected by hand), `report` (all ROIs and applications) |
 | `workbook/` | Excel: `read` (measurement table), `biff2` (Excel 2 files, which calamine cannot read), `write` (results) |
 | `present` | Display texts for results and errors |
-| `settings`, `i18n` | Stored settings (versioned), languages and `tr!` |
-| `app/` | Interface after Atomic Design: `theme` (tokens), `atoms`, `molecules`, `organisms`; `chart` (signal over time), `state`, `worker` (background thread), `screenshot`. egui only here |
+| `settings`, `saved`, `i18n` | Stored settings and evaluations (both versioned), languages and `tr!` |
+| `app/` | Interface after Atomic Design: `theme` (tokens), `atoms`, `molecules`, `organisms`; `chart` (signal over time), `state`, `worker` (background thread), `example` (generated data), `screenshot`. egui only here |
 | `testutil` | Generated tables and values for tests |
 
 Errors are enums with `thiserror`, technical and English; `present` translates
@@ -49,6 +49,8 @@ folders. Before every commit `mise run check`; `mise run coverage` requires
 
 - Start and end are row numbers as Excel shows them, without any offset. This
   differs on purpose from v0.1.0 and the Python predecessor RoiCalc.
+- Saved evaluations are found by `Measurement::fingerprint`: changing it loses
+  the stored inputs of all users.
 - Users leave ROIs out on purpose. The others keep their number, and the export
   names the excluded ones.
 - A cell without a number stays as `None`. Never drop it: all following values

@@ -26,3 +26,13 @@ fn times_belong_to_table_rows() {
     let at = [1, 2, 3, 4, 5].map(|row| times.at(row));
     assert_eq!(at, [None, Some(0.0), None, Some(6.0), None]);
 }
+
+#[test]
+fn fingerprint_depends_on_the_values() {
+    let original = measurement();
+    assert_eq!(original.fingerprint(), measurement().fingerprint());
+    let mut changed = measurement();
+    changed.rois.pop();
+    assert_ne!(original.fingerprint(), changed.fingerprint());
+    assert_eq!(original.last_row(), 100);
+}

@@ -1,9 +1,10 @@
 //! Writes a report as Excel file with two sheets:
 //!
 //! - results: one row per ROI, for each application baseline, peak,
-//!   amplitude and area side by side – the layout in which users collect the results of
-//!   several measurements, ready to be copied below each other
-//! - applications: rows used, means and ROIs left out on purpose
+//!   amplitude and area side by side – the layout in which users collect the
+//!   results of several measurements, ready to be copied below each other;
+//!   peaks corrected by hand are coloured
+//! - applications: rows used, means, ROIs left out and corrections by hand
 //!
 //! Amplitudes are Excel formulas, so that every number can be traced. Names of
 //! sheets and columns are part of the file format and therefore do not depend
@@ -16,7 +17,7 @@ use rust_xlsxwriter::utility::row_col_to_cell;
 use rust_xlsxwriter::{Format, FormatAlign, Formula, Workbook, Worksheet, XlsxError};
 use thiserror::Error;
 
-use crate::evaluation::{Application, Report};
+use crate::evaluation::{Application, Correction, Report};
 
 const RESULTS_SHEET: &str = "Results";
 const MEASUREMENT_HEADER: &str = "Measurement";
@@ -40,6 +41,10 @@ const APPLICATIONS_HEADER: [&str; 7] = [
 ];
 
 const EXCLUDED_LABEL: &str = "Excluded ROIs";
+const CORRECTIONS_HEADER: [&str; 3] = ["Corrected by hand", "ROI", "Peak Row"];
+const NO_RESPONSE: &str = "no response";
+/// Background of peaks corrected by hand.
+const CORRECTED_COLOR: u32 = 0xFFE3C2;
 
 const NUMBER_FORMAT: &str = "0.0";
 
@@ -99,6 +104,7 @@ fn write_results(
 
     let centered = Format::new().set_bold().set_align(FormatAlign::Center);
     let number = Format::new().set_num_format(NUMBER_FORMAT);
+    let corrected = number.clone().set_background_color(CORRECTED_COLOR);
     for (index, application) in report.applications.iter().enumerate() {
         let baseline_column = application_column(index);
         let peak_column = baseline_column + 1;
@@ -109,7 +115,11 @@ fn write_results(
         sheet.write_row_with_format(1, baseline_column, RESULT_HEADERS, &bold)?;
         for (row, result) in (FIRST_RESULT_ROW..).zip(&application.results) {
             sheet.write_with_format(row, baseline_column, result.baseline, &number)?;
-            sheet.write_with_format(row, peak_column, result.peak, &number)?;
+            let format = match result.correction {
+                Some(_) => &corrected,
+                None => &number,
+            };
+            sheet.write_with_format(row, peak_column, result.peak, format)?;
             let base = row_col_to_cell(row, baseline_column);
             let peak = row_col_to_cell(row, peak_column);
             let amplitude = formula(format!("=100*({peak}-{base})/{base}"), result.amplitude);
@@ -149,12 +159,24 @@ fn write_applications(sheet: &mut Worksheet, report: &Report) -> Result<(), Xlsx
             sheet.write_with_format(row, 6, area, &number)?;
         }
     }
+    // Below the table, each after an empty row.
+    let mut row = report.applications.len() as u32 + 2;
     if !report.excluded.is_empty() {
-        // Below the table, after an empty row.
-        let row = report.applications.len() as u32 + 2;
         let numbers: Vec<String> = report.excluded.iter().map(|r| r.0.to_string()).collect();
         sheet.write_with_format(row, 0, EXCLUDED_LABEL, &bold)?;
         sheet.write(row, 1, numbers.join(", "))?;
+        row += 2;
+    }
+    if report.corrected().next().is_some() {
+        sheet.write_row_with_format(row, 0, CORRECTIONS_HEADER, &bold)?;
+    }
+    for (row, (application, roi, result)) in (row + 1..).zip(report.corrected()) {
+        sheet.write(row, 0, application_title(application))?;
+        sheet.write(row, 1, roi.0 as f64)?;
+        match result.correction {
+            Some(Correction::Peak(peak_row)) => sheet.write(row, 2, peak_row as f64)?,
+            _ => sheet.write(row, 2, NO_RESPONSE)?,
+        };
     }
     sheet.autofit();
     Ok(())

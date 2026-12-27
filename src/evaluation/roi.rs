@@ -1,14 +1,17 @@
 //! Measured values of one ROI and their evaluation for one application.
 
+use std::ops::RangeInclusive;
+
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::rows::{BASELINE_ROWS, FIRST_ROW};
-use super::{RowRange, TimeAxis};
+use super::{Correction, RowRange, TimeAxis};
 
 const PERCENT: f64 = 100.0;
 
 /// Number of a ROI, counted from 1 in the order of the table columns.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct RoiNumber(pub usize);
 
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
@@ -26,14 +29,16 @@ pub enum RoiError {
 pub struct RoiResult {
     pub baseline: f64,
     pub peak: f64,
-    /// First table row with the peak value.
-    pub peak_row: usize,
+    /// First table row with the peak value; `None` without a response.
+    pub peak_row: Option<usize>,
     /// Rise of the peak above the baseline, in percent of the baseline.
     pub amplitude: f64,
     /// Area under the curve from start to end: rise above the baseline in
     /// percent, integrated over time. Values below the baseline count as
     /// negative, so that noise cancels out. `None` without times.
     pub auc: Option<f64>,
+    /// Set if the peak was corrected by hand.
+    pub correction: Option<Correction>,
 }
 
 /// Values of a region of interest, one per table row. Cells without a number
@@ -79,18 +84,56 @@ impl Roi {
         Ok(RoiResult {
             baseline,
             peak,
-            peak_row,
+            peak_row: Some(peak_row),
             amplitude: rise(peak),
             auc: area(curve),
+            correction: None,
         })
+    }
+
+    /// Like [`Self::evaluate`] with a correction by hand. A corrected peak
+    /// counts only inside of the application, which may have changed since.
+    pub fn evaluate_corrected(
+        &self,
+        rows: RowRange,
+        times: &TimeAxis,
+        correction: Option<Correction>,
+    ) -> Result<RoiResult, RoiError> {
+        let automatic = self.evaluate(rows, times)?;
+        let baseline = automatic.baseline;
+        Ok(match correction {
+            Some(Correction::NoResponse) => RoiResult {
+                peak: baseline,
+                peak_row: None,
+                amplitude: 0.0,
+                auc: automatic.auc.map(|_| 0.0),
+                correction,
+                ..automatic
+            },
+            Some(Correction::Peak(row)) if rows.peak().contains(&row) => {
+                let peak = self.value(row)?;
+                RoiResult {
+                    peak,
+                    peak_row: Some(row),
+                    amplitude: PERCENT * (peak - baseline) / baseline,
+                    correction,
+                    ..automatic
+                }
+            }
+            Some(Correction::Peak(_)) | None => automatic,
+        })
+    }
+
+    /// First row with the highest value and this value.
+    pub fn highest(&self, rows: RangeInclusive<usize>) -> Option<(usize, f64)> {
+        rows.filter_map(|row| Some((row, self.value(row).ok()?)))
+            .reduce(|highest, next| if next.1 > highest.1 { next } else { highest })
     }
 
     /// Row and value of the peak. Missing values are skipped, as long as there
     /// is at least one.
     fn peak(&self, rows: RowRange) -> Result<(usize, f64), RoiError> {
-        rows.peak()
-            .filter_map(|row| Some((row, self.value(row).ok()?)))
-            .reduce(|highest, next| if next.1 > highest.1 { next } else { highest })
+        self.highest(rows.peak())
             .ok_or(RoiError::MissingValue { row: rows.start() })
     }
 

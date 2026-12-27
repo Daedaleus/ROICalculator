@@ -65,6 +65,22 @@ impl RowRange {
         self.end
     }
 
+    /// Moves the start as far as baseline and end allow.
+    pub fn with_start(self, start: usize) -> Self {
+        Self {
+            start: start.clamp(Self::MIN_START, self.end),
+            ..self
+        }
+    }
+
+    /// Moves the end as far as start and table allow.
+    pub fn with_end(self, end: usize, last_row: usize) -> Self {
+        Self {
+            end: end.clamp(self.start, last_row.max(self.start)),
+            ..self
+        }
+    }
+
     /// Rows averaged as baseline: directly before the start.
     pub fn baseline(self) -> RangeInclusive<usize> {
         self.start - BASELINE_ROWS..=self.start - 1

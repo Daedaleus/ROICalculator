@@ -12,6 +12,10 @@ pub const ROI_LINE_WIDTH: f32 = 1.0;
 pub const MEAN_LINE_WIDTH: f32 = 2.5;
 pub const FOCUSED_LINE_WIDTH: f32 = 2.0;
 pub const PEAK_MARKER_RADIUS: f32 = 5.0;
+/// Distance in which the pointer takes an edge of an application.
+pub const GRIP_DISTANCE: f32 = 5.0;
+/// Horizontal distance in which a click finds a peak.
+pub const PEAK_CLICK_DISTANCE: f32 = 10.0;
 
 pub fn error_color(ui: &Ui) -> Color32 {
     ui.visuals().error_fg_color

@@ -1,11 +1,14 @@
 use super::*;
-use crate::evaluation::RoiNumber;
+use crate::evaluation::{Correction, RoiNumber};
 use crate::testutil::report;
 
 #[test]
 fn report_texts() {
     let report = report();
-    assert_eq!(summary(&report), "Ausgewertete ROIs: 2, ausgelassen: 1");
+    assert_eq!(
+        summary(&report),
+        "Ausgewertete ROIs: 2, ausgelassen: 1, von Hand korrigierte Peaks: 0"
+    );
     assert_eq!(
         application_result(&report.applications[0]),
         "Substance A (Zeilen 42–50): mittlere Amplitude 200.0 %, AUC 400 % · s"
@@ -25,6 +28,13 @@ fn roi_result_names_the_row_of_the_peak() {
     );
     result.auc = None;
     assert_eq!(roi_result(&application.application, &result), text);
+
+    result.peak_row = None;
+    result.correction = Some(Correction::NoResponse);
+    assert_eq!(
+        roi_result(&application.application, &result),
+        "Substance A: keine Reaktion, Base 10.0 (von Hand)"
+    );
 }
 
 #[test]
