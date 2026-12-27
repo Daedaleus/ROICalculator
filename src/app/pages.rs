@@ -1,8 +1,8 @@
 //! The three pages: open a measurement, review its ROIs, save the results.
 
 use eframe::egui::{
-    self, Align, Button, CentralPanel, Color32, Frame, Layout, Margin, Panel, RichText, ScrollArea,
-    Ui,
+    self, Align, Button, CentralPanel, Color32, Frame, Label, Layout, Margin, Panel, RichText,
+    ScrollArea, Ui,
 };
 
 use super::organisms::{self, Action};
@@ -126,21 +126,18 @@ fn back(ui: &mut Ui, text: String) -> bool {
         .clicked()
 }
 
+/// Shortened if the line has no space for all of it.
 fn file_name(ui: &mut Ui, loaded: &Loaded) {
     let name = loaded.file.file_name().unwrap_or_default();
     let name = theme::strong(name.to_string_lossy(), 18.0);
-    ui.label(name.color(theme::palette(ui).header_text))
+    let name = Label::new(name.color(theme::palette(ui).header_text)).truncate();
+    ui.add(name)
         .on_hover_text(loaded.file.display().to_string());
-}
-
-fn statements(ui: &mut Ui, loaded: &Loaded) -> Option<Action> {
-    molecules::labels(ui, &loaded.details.labels).map(Action::SetLabels)
 }
 
 fn review(ui: &mut Ui, state: &State, loaded: &Loaded, settings: &Settings) -> Option<Action> {
     let colors = theme::palette(ui);
     let mut action = None;
-    let wide = ui.available_width() >= theme::WIDE_HEADER;
     Panel::top("header")
         .resizable(false)
         .show_separator_line(false)
@@ -164,16 +161,12 @@ fn review(ui: &mut Ui, state: &State, loaded: &Loaded, settings: &Settings) -> O
                             action = Some(Action::Close);
                         }
                         file_name(ui, loaded);
-                        if wide {
-                            action = statements(ui, loaded).or(action.take());
-                        }
                     });
                 });
             });
-            if !wide {
-                ui.horizontal(|ui| {
-                    action = statements(ui, loaded).or(action.take());
-                });
+            // On a line of their own: the name of the file may be long.
+            if let Some(labels) = molecules::labels(ui, &loaded.details.labels) {
+                action = Some(Action::SetLabels(labels));
             }
         });
     Panel::left("rois")

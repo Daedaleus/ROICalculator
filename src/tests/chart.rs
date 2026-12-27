@@ -2,7 +2,7 @@ use eframe::egui::{Context, CursorIcon, Event, Modifiers, PointerButton, RawInpu
 use egui_plot::PlotBounds;
 
 use super::*;
-use crate::testutil::{measurement, roi, rows, values};
+use crate::testutil::{measurement, roi, rows, times, values};
 
 const APPLICATION: ApplicationNumber = ApplicationNumber(1);
 const LAST_ROW: usize = 100;
@@ -49,6 +49,7 @@ impl Page {
                 applications: &applications,
                 names: &["Substance A".to_owned()],
                 last_row: LAST_ROW,
+                times: &times(LAST_ROW),
                 focused: None,
                 placing: self.placing,
                 visible: Visible {
@@ -201,4 +202,15 @@ fn sparklines_keep_every_peak_and_flatten_noise() {
     let noise = Sparkline::new(&roi(1, &values(1000, &[(503, 10.3)])));
     assert!(height(&noise) < 0.2, "{}", height(&noise));
     assert!(Sparkline::new(&roi(1, &[])).0.is_empty());
+}
+
+#[test]
+fn rows_are_named_with_their_time() {
+    let times = TimeAxis::new(vec![Some(0.0), Some(2.99998), Some(4.5), None]);
+    assert_eq!(row_text(2.0, &times), "Zeile 2\n0 s");
+    assert_eq!(row_text(3.0, &times), "Zeile 3\n3 s");
+    assert_eq!(row_text(4.0, &times), "Zeile 4\n4.5 s");
+    assert_eq!(row_text(5.0, &times), "Zeile 5", "no time in the table");
+    assert_eq!(row_text(0.0, &times), "Zeile 0", "before the first row");
+    assert_eq!(row_text(2.5, &times), "", "between two rows");
 }

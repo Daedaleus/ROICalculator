@@ -237,6 +237,7 @@ pub fn signal(ui: &mut Ui, state: &State, loaded: &Loaded, height: f32) -> Optio
         applications: &applications,
         names: &names,
         last_row: loaded.measurement.last_row(),
+        times: &loaded.measurement.times,
         focused,
         placing: state.placing(),
         visible: state.visible,

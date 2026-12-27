@@ -5,9 +5,11 @@ use eframe::egui::{Context, RawInput, Rect, pos2, vec2};
 use super::*;
 use crate::app::example;
 use crate::app::state::Focus;
+use crate::app::worker::Message;
+use crate::evaluation::{ApplicationNumber, RowRange};
 
 /// Draws a page a few times without a screen.
-fn draw(state: &State, dark: bool, width: f32) -> usize {
+fn draw(state: &State, dark: bool, width: f32) -> Vec<egui::epaint::ClippedShape> {
     let ctx = Context::default();
     theme::install(&ctx);
     ctx.set_theme(if dark {
@@ -25,7 +27,7 @@ fn draw(state: &State, dark: bool, width: f32) -> usize {
             let action = show(ui, state, &Settings::default(), &Preview::default());
             assert!(action.is_none(), "nothing was clicked");
         });
-        sender.send(output.shapes.len()).unwrap();
+        sender.send(output.shapes.clone()).unwrap();
         output.drop_without_applying_deltas();
     }
     shapes.try_iter().last().unwrap()
@@ -46,7 +48,7 @@ fn every_page_can_be_drawn() {
     for state in [&review, &export, &start, &incomplete, &State::default()] {
         for dark in [false, true] {
             for width in [theme::MIN_WINDOW_SIZE[0], 1600.0] {
-                assert!(draw(state, dark, width) > 5);
+                assert!(draw(state, dark, width).len() > 5);
             }
         }
     }
@@ -95,4 +97,52 @@ fn rows_of_the_list_choose_and_leave_out() {
     };
     let action = click(&state, below_the_buttons(28.0));
     assert!(matches!(action, Some(Action::ToggleRoi(roi)) if roi == chosen));
+}
+
+/// Texts in the upper part of the window with their visible areas.
+fn texts_above(shapes: Vec<egui::epaint::ClippedShape>, bottom: f32) -> Vec<(String, Rect)> {
+    let texts = shapes.into_iter().filter_map(|shape| match shape.shape {
+        egui::Shape::Text(text) => {
+            let area = text.galley.rect.translate(text.pos.to_vec2());
+            let area = area.intersect(shape.clip_rect);
+            Some((text.galley.text().to_owned(), area))
+        }
+        _ => None,
+    });
+    texts
+        .filter(|(text, area)| !text.is_empty() && area.is_positive() && area.top() < bottom)
+        .collect()
+}
+
+#[test]
+fn nothing_overlaps_in_the_header() {
+    let example = example::state();
+    let measurement = example.loaded().unwrap().measurement.clone();
+    let mut state = State::default();
+    let file = "260101-A long name with date, substance and treatment 10-04.xls";
+    state.apply(Message::Loaded(Ok((file.into(), measurement))));
+    for exporting in [false, true] {
+        if exporting {
+            state.set_rows(ApplicationNumber(1), RowRange::new(80, 130).unwrap());
+        }
+        state.set_exporting(exporting);
+        for width in [
+            theme::MIN_WINDOW_SIZE[0],
+            900.0,
+            1100.0,
+            1280.0,
+            1366.0,
+            1920.0,
+        ] {
+            let texts = texts_above(draw(&state, false, width), 85.0);
+            assert!(texts.len() > 4, "{texts:?}");
+            for (index, (text, area)) in texts.iter().enumerate() {
+                assert!(area.right() <= width, "{width}: {text} is cut off");
+                for (other, other_area) in &texts[..index] {
+                    let common = area.shrink(1.0).intersect(*other_area);
+                    assert!(!common.is_positive(), "{width}: {text} on {other}");
+                }
+            }
+        }
+    }
 }
