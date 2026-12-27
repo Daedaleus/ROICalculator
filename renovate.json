@@ -3,8 +3,12 @@
   "extends": [
     "config:recommended"
   ],
+  "semanticCommits": "disabled",
+  "commitMessagePrefix": "build(deps): 📦️",
+  "commitMessageAction": "update",
   "packageRules": [
     {
+      "description": "Compatible updates merge on their own",
       "matchUpdateTypes": [
         "minor",
         "patch",
@@ -12,6 +16,20 @@
         "digest"
       ],
       "automerge": true
+    },
+    {
+      "description": "Before 1.0 a minor version may change the API",
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "matchCurrentVersion": "/^[~^v]?0\\./",
+      "automerge": false
+    },
+    {
+      "matchManagers": [
+        "github-actions"
+      ],
+      "commitMessagePrefix": "ci(deps): 👷"
     }
   ]
 }

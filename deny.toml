@@ -1,0 +1,5 @@
+# Settings for cargo-deny (see .github/workflows/audit.yml).
+# Every exception needs a reason.
+
+[advisories]
+ignore = []

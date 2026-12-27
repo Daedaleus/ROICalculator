@@ -1,0 +1,222 @@
+# Checks and builds the app on Windows and Linux, for pull requests also on
+# macOS. Formatting and coverage run once (Linux); Clippy, tests and the
+# release build on every system. The built programs are available as artifacts
+# of the run.
+#
+# A version tag (e.g. `v0.2.0`, matching `version` in Cargo.toml) triggers the
+# same run; if every check passes, it becomes a GitHub release with the
+# programs and their SHA-256 checksums.
+#
+# Security: every built program is scanned for malware (Defender on Windows,
+# ClamAV for all), releases get a signed build provenance attestation.
+# Dependencies are checked by audit.yml.
+#
+# Tools and check commands come from mise.toml (like `mise run …` locally):
+# the same versions and tasks on every machine.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+# A newer push to a pull request replaces the running check. On main and
+# tags every run finishes, so main doesn't show a cancelled (red) run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  # mise downloads tools from GitHub releases (cargo-llvm-cov, cargo-deny …);
+  # without a token those requests share the low limit of the runner's IP
+  # and fail with "API rate limit exceeded".
+  GITHUB_TOKEN: ${{ github.token }}
+
+# Default for all jobs: read only. Jobs that need more (release) say so.
+permissions:
+  contents: read
+
+jobs:
+  fmt:
+    name: Formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: rust
+      - run: mise run fmt-check
+
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS only for pull requests: GitHub repeatedly assigned no macOS
+        # runner and cancelled the job after 15 minutes. continue-on-error
+        # doesn't help with a job that never starts – the run turns red and
+        # on a release tag the release is skipped. Pull requests still check
+        # every change on macOS before it reaches main.
+        # The list holds names only: an `include` entry for macOS would add
+        # the job back even after an `exclude`.
+        name: ${{ fromJSON(github.event_name == 'pull_request' && '["Windows","Linux","macOS"]' || '["Windows","Linux"]') }}
+    runs-on: ${{ matrix.name == 'Windows' && 'windows-latest' || matrix.name == 'Linux' && 'ubuntu-latest' || 'macos-latest' }}
+    # GitHub often assigns macOS runners late or not at all – a failure
+    # there doesn't fail the run (Windows and Linux do).
+    continue-on-error: ${{ matrix.name == 'macOS' }}
+    env:
+      ARTIFACT: roicalc-${{ matrix.name == 'Windows' && 'windows-x64' || matrix.name == 'Linux' && 'linux-x64' || 'macos-arm64' }}
+    # Without cache (e.g. after changes to Cargo.toml or the toolchain)
+    # Windows needs over 30 minutes for Clippy, tests and the release build.
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: rust
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux packages for the interface
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxkbcommon-dev libwayland-dev libgl1-mesa-dev
+      - name: Clippy
+        run: mise run clippy
+      - name: Tests
+        run: mise run test
+      - name: Release build
+        run: cargo build --release --locked
+      - name: Program and checksum
+        shell: bash
+        run: |
+          ext=""
+          if [ "$RUNNER_OS" = Windows ]; then ext=".exe"; fi
+          name="$ARTIFACT$ext"
+          mkdir -p dist
+          cp "target/release/roicalc$ext" "dist/$name"
+          cd dist
+          # Windows (Git Bash) and Linux have sha256sum, macOS only shasum.
+          if command -v sha256sum > /dev/null; then
+            sha256sum "$name" > "$name.sha256"
+          else
+            shasum -a 256 "$name" > "$name.sha256"
+          fi
+      # GitHub's Windows runners come with Microsoft Defender: update the
+      # signatures and scan the built program.
+      - name: Malware scan (Microsoft Defender)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+          & $mp -SignatureUpdate | Out-Host
+          & $mp -Scan -ScanType 3 -File (Resolve-Path dist) -DisableRemediation | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "Defender reports a detection (exit $LASTEXITCODE)" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: dist/*
+          if-no-files-found: error
+
+  scan:
+    name: Malware scan (ClamAV)
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: roicalc-*
+          path: dist
+          merge-multiple: true
+      - name: Install ClamAV and load signatures
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clamav
+          sudo systemctl stop clamav-freshclam || true
+          sudo freshclam
+      - name: Scan programs
+        run: clamscan --recursive --infected dist
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: rust github:taiki-e/cargo-llvm-cov
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux packages for the interface
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+            libxkbcommon-dev libwayland-dev libgl1-mesa-dev
+      # Filter (interface, program start, test helpers) and minimum are in
+      # mise.toml.
+      - name: Measure coverage (at least 90 %)
+        run: mise run coverage
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [fmt, build, coverage, scan]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      # for the build provenance attestation
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # full history with tags – for the changelog since the last release
+          fetch-depth: 0
+      - name: Tag matches the version in Cargo.toml
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in Cargo.toml"
+            exit 1
+          fi
+      # Releases contain Windows and Linux (macOS is built for pull
+      # requests only, see above).
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: roicalc-*
+          path: dist
+          merge-multiple: true
+      - name: Combined checksum file
+        run: |
+          cd dist
+          sha256sum $(ls | grep -v '\.sha256$') > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      # Signed proof that exactly these files were built by this workflow from
+      # this commit (verify with `gh attestation verify`).
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-checksums: dist/SHA256SUMS.txt
+      # Changes since the last release from the commit messages (cliff.toml),
+      # followed by download and verification hints.
+      - uses: jdx/mise-action@v5
+        with:
+          install_args: git-cliff
+      - name: Release notes
+        run: |
+          {
+            echo "## What's changed"
+            git cliff --current --strip all
+            echo
+            cat .github/release-notes.md
+          } > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/*
+          --verify-tag
+          --title "ROI Calculator $GITHUB_REF_NAME"
+          --notes-file "$RUNNER_TEMP/notes.md"

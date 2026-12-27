@@ -1,0 +1,76 @@
+# Tools and tasks for every system – the same locally and in CI.
+# Setup:   mise trust && mise install
+# Tasks:   mise tasks          (list)
+#          mise run check      (fmt, Clippy, tests)
+#          mise run coverage   (test coverage, at least 90 %)
+#          mise run audit      (known vulnerabilities in dependencies)
+#          mise run install    (release build; Windows: dist/ and desktop shortcut)
+#
+# On Windows mise runs commands with `cmd /c`, elsewhere with `sh`: hence one
+# command per entry (mise stops at the first failure) and double quotes,
+# which behave the same in both shells.
+
+[tools]
+rust = { version = "1.100", components = "clippy,rustfmt,llvm-tools" }
+"github:taiki-e/cargo-llvm-cov" = "0.9.1"
+git-cliff = "2.14.2"
+"github:EmbarkStudios/cargo-deny" = "0.22.3"
+
+[vars]
+# Interface, program start and test helpers don't count for coverage.
+coverage_ignore = '[\\/]app[\\/]|(testutil|main)\.rs$|[\\/]tests[\\/]'
+coverage_min = "90"
+
+[tasks.fmt]
+description = "Format the code"
+run = "cargo fmt --all"
+
+[tasks.fmt-check]
+description = "Check formatting"
+run = "cargo fmt --all -- --check"
+
+[tasks.clippy]
+description = "Clippy, warnings as errors"
+run = "cargo clippy --all-targets --locked -- -D warnings"
+
+[tasks.test]
+description = "All tests"
+run = "cargo test --locked"
+
+[tasks.check]
+description = "Before every commit: formatting, Clippy, tests"
+run = [
+    "cargo fmt --all -- --check",
+    "cargo clippy --all-targets --locked -- -D warnings",
+    "cargo test --locked",
+]
+
+[tasks.coverage]
+description = "Measure test coverage (HTML report in target/llvm-cov/html)"
+run = [
+    'cargo llvm-cov --lib --locked --html --ignore-filename-regex "{{vars.coverage_ignore}}"',
+    'cargo llvm-cov report --summary-only --ignore-filename-regex "{{vars.coverage_ignore}}" --fail-under-lines {{vars.coverage_min}}',
+]
+
+[tasks.audit]
+description = "Check dependencies against the RustSec advisories (like the Audit workflow)"
+run = "cargo-deny check advisories"
+
+[tasks.build]
+description = "Check, then build the release version"
+depends = ["check"]
+run = "cargo build --release --locked"
+
+[tasks.install]
+description = "Install the release: Windows into dist/ with a desktop shortcut, elsewhere into the Cargo bin directory"
+depends = ["build"]
+run = "cargo install --path . --locked"
+run_windows = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install-windows.ps1"
+
+[tasks.screenshot]
+description = "Save the screenshot for the README (docs/screenshot.png)"
+run = "cargo run --locked -- --screenshot"
+
+[tasks.changelog]
+description = "Preview of the release notes for the next release"
+run = "git cliff --unreleased"
