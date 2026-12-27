@@ -53,6 +53,8 @@ fn roi_error(error: &RoiError) -> String {
 pub fn read_error(error: &ReadError) -> String {
     match error {
         ReadError::Excel(cause) => tr!("error.read_file", cause = cause),
+        ReadError::Io(cause) => tr!("error.read_file", cause = cause),
+        ReadError::Biff2(cause) => tr!("error.read_file", cause = cause),
         ReadError::NoSheet | ReadError::NoRois => tr!("error.no_rois"),
     }
 }

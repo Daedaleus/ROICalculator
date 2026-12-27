@@ -1,5 +1,12 @@
 # Settings for cargo-deny (see .github/workflows/audit.yml).
-# Every exception needs a reason.
+# Every exception needs a reason; check at the next eframe upgrade whether it
+# can go.
 
 [advisories]
-ignore = []
+ignore = [
+    # zbus only comes in through eframe > accesskit_unix (accessibility, Linux
+    # only). Another program of the same user could cut that connection; screen
+    # readers would then stop working, no data is affected. accesskit_unix
+    # still requires zbus 5, the fix needs a newer eframe.
+    { id = "RUSTSEC-2026-0724", reason = "zbus via accesskit_unix (Linux accessibility only); needs eframe upgrade" },
+]

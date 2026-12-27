@@ -1,13 +1,14 @@
 //! Reads the ROIs from the measurement table.
 //!
-//! Layout: the first column holds the time, the second one is not used, every
+//! Layout: the first column holds labels, the second one the time, every
 //! further column is one ROI. Values start in the fifth row.
 
 use std::path::Path;
 
-use calamine::{Data, Range, Reader, Xlsx, XlsxError, open_workbook};
+use calamine::{Data, Range, Reader, open_workbook_auto};
 use thiserror::Error;
 
+use super::biff2::{self, Biff2Error};
 use crate::evaluation::Roi;
 
 /// Preferred sheet; without it the first sheet of the file is read.
@@ -21,7 +22,11 @@ const FIRST_VALUE_ROW: u32 = 4;
 #[derive(Debug, Error)]
 pub enum ReadError {
     #[error("could not read the Excel file: {0}")]
-    Excel(#[from] XlsxError),
+    Excel(#[from] calamine::Error),
+    #[error("could not read the file: {0}")]
+    Io(#[from] std::io::Error),
+    #[error(transparent)]
+    Biff2(#[from] Biff2Error),
     #[error("the Excel file has no sheet")]
     NoSheet,
     #[error("the sheet has no values where ROIs are expected")]
@@ -30,7 +35,11 @@ pub enum ReadError {
 
 /// Reads all ROIs of an Excel file, in the order of their columns.
 pub fn read_rois(path: &Path) -> Result<Vec<Roi>, ReadError> {
-    let mut workbook: Xlsx<_> = open_workbook(path)?;
+    let content = std::fs::read(path)?;
+    if biff2::is_biff2(&content) {
+        return rois_from_range(&biff2::read_numbers(&content)?);
+    }
+    let mut workbook = open_workbook_auto(path)?;
     let sheets = workbook.sheet_names();
     let sheet = sheets
         .iter()

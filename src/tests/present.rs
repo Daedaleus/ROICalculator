@@ -57,6 +57,7 @@ fn file_errors() {
     let cause = || std::io::Error::other("disk full");
     assert!(read_error(&ReadError::NoSheet).contains("keine ROIs"));
     assert!(read_error(&ReadError::Excel(cause().into())).contains("disk full"));
+    assert!(read_error(&ReadError::Io(cause())).contains("disk full"));
     assert!(write_error(&WriteError::OverwritesInput).contains("nicht überschreiben"));
     assert!(write_error(&WriteError::Io(cause())).contains("disk full"));
     let excel = rust_xlsxwriter::XlsxError::ParameterError("bad".into());

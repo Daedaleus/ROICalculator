@@ -52,3 +52,21 @@ pub fn write_table(path: &Path, sheet_name: &str, rois: &[Vec<f64>]) {
     }
     workbook.save(path).unwrap();
 }
+
+/// Cell record of an Excel 2 file: position, empty attributes and value.
+pub fn biff2_cell(kind: u16, row: u16, column: u16, value: &[u8]) -> Vec<u8> {
+    let position = [row.to_le_bytes(), column.to_le_bytes()].concat();
+    biff2_record(kind, &[&position[..], &[0; 3], value].concat())
+}
+
+/// Excel 2 file with the given cell records.
+pub fn biff2_file(cells: &[Vec<u8>]) -> Vec<u8> {
+    let begin = biff2_record(0x0009, &[0x07, 0x00, 0x10, 0x00]);
+    let end = biff2_record(0x000A, &[]);
+    [begin, cells.concat(), end].concat()
+}
+
+fn biff2_record(kind: u16, data: &[u8]) -> Vec<u8> {
+    let length = u16::try_from(data.len()).unwrap();
+    [&kind.to_le_bytes()[..], &length.to_le_bytes(), data].concat()
+}
