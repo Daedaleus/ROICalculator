@@ -9,9 +9,18 @@ publish = false
 
 [dependencies]
 calamine = "0.41.0"
-eframe = { version = "0.38.1", features = ["persistence"] }
+# Without the defaults, which bring every graphics interface; see below.
+eframe = { version = "0.38.1", default-features = false, features = [
+    "accesskit",
+    "clipboard",
+    "default_fonts",
+    "links",
+    "persistence",
+    "system_fonts",
+    "wgpu_no_default_features",
+] }
 egui_plot = "0.39.0"
-env_logger = "0.11.13"
+env_logger = { version = "0.11.13", default-features = false }
 epaint_default_fonts = "0.38.1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 log = "0.4.35"
@@ -24,6 +33,23 @@ sys-locale = "0.3.2"
 thiserror = "2.0.24"
 # Beta: version 3 needs a zip with known vulnerabilities.
 umya-spreadsheet = "=4.0.0-beta.1"
+
+# wgpu has to be the version that eframe uses. Without Vulkan on Windows: the
+# driver of some Intel graphics crashes when it is loaded.
+[target.'cfg(windows)'.dependencies]
+wgpu = { version = "30.0.2", default-features = false, features = ["dx12", "gles", "parking_lot", "std", "wgsl"] }
+
+[target.'cfg(not(windows))'.dependencies]
+eframe = { version = "0.38.1", features = ["default"] }
+wgpu = "30.0.2"
+
+# Small instead of fast to build. Unwinding stays on: the interface reports a
+# crash of the background thread instead of closing.
+[profile.release]
+codegen-units = 1
+lto = "fat"
+opt-level = "z"
+strip = true
 
 [target.'cfg(windows)'.build-dependencies]
 winresource = "0.1"

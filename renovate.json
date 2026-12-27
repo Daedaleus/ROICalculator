@@ -26,6 +26,17 @@
       "automerge": false
     },
     {
+      "description": "wgpu has to be the version that eframe uses",
+      "matchPackageNames": [
+        "eframe",
+        "egui_plot",
+        "epaint_default_fonts",
+        "wgpu"
+      ],
+      "groupName": "egui",
+      "automerge": false
+    },
+    {
       "matchManagers": [
         "github-actions"
       ],
