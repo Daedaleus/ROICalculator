@@ -1,0 +1,60 @@
+# Notes for working on this project
+
+Purpose, table layout and calculation: [README.md](README.md). Building, commit
+format and releases: [CONTRIBUTING.md](CONTRIBUTING.md). Open items are GitHub
+issues, created after the forms in `.github/ISSUE_TEMPLATE/`.
+
+## Collaboration
+
+- Talk to the maintainer in German; short, concrete, honest. Say clearly what
+  is not checked or not finished.
+- Commits and pushes only when asked. No `Co-Authored-By` lines in commits or
+  pull requests.
+- Never push to the default branch directly; work on a branch and open a pull
+  request.
+- Repository is public: no personal data, no measurements from experiments.
+
+## Language
+
+- Documentation, code, comments, issues and commit messages in English.
+- Display texts are bilingual and live only in `locales/app.yml`; in code
+  `tr!("module.key", name = value)`. Create them only when displaying. A test
+  checks languages, placeholders, missing and unused keys. Tests run in German.
+
+## Structure
+
+Library (`src/lib.rs`) and program (`src/main.rs` only starts). Dependencies
+point inwards: `app` > `workbook` > `evaluation`.
+
+| Module | Purpose |
+|---|---|
+| `evaluation/` | Domain logic without files or interface: `frames` (range of an application), `roi` (baseline, peak, amplitude), `report` (all ROIs and applications) |
+| `workbook/` | Excel: `read` (measurement table), `write` (results) |
+| `present` | Display texts for results and errors |
+| `settings`, `i18n` | Stored settings (versioned), languages and `tr!` |
+| `app/` | Interface after Atomic Design: `theme` (tokens), `atoms`, `molecules`, `organisms`; `state`, `worker` (background thread), `screenshot`. egui only here |
+| `testutil` | Generated tables and values for tests |
+
+Errors are enums with `thiserror`, technical and English; `present` translates
+them. Numbers of ROIs and applications are own types (`RoiNumber`,
+`ApplicationNumber`), counted from 1.
+
+## Tests
+
+New logic gets tests in `src/tests/<module>.rs`, files only in temporary
+folders. Before every commit `mise run check`; `mise run coverage` requires
+90 % without `src/app/` and `main.rs`.
+
+## Pitfalls
+
+- The calculation must keep matching the Python predecessor RoiCalc (test
+  `matches_the_python_predecessor`). The peak range is shifted by 3 frames, the
+  baseline is not – that looks odd, but is the reference.
+- A cell without a number stays as `None`. Never drop it: all following values
+  would move to a wrong frame.
+- `Range::rows` of calamine starts at the first used cell; use absolute
+  positions.
+- The release .exe has no console window: never start it from a script without
+  a time limit.
+- mise runs tasks with `cmd /c` on Windows: one command per `run` entry, double
+  quotes only.

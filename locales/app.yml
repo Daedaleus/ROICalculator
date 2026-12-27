@@ -1,0 +1,97 @@
+# Display texts, each key in German (de) and English (en).
+# Placeholders: %{name}.
+_version: 2
+
+app.busy:
+  de: "Bitte warten …"
+  en: "Please wait …"
+app.title:
+  de: "ROI Calculator"
+  en: "ROI Calculator"
+error.baseline_too_short:
+  de: "Vor dem Start müssen mindestens %{frames} Frames für die Baseline liegen."
+  en: "At least %{frames} frames are needed before the start for the baseline."
+error.beyond_data:
+  de: "Der Bereich geht über das Ende der Tabelle hinaus (%{available} Werte)."
+  en: "The range goes beyond the end of the table (%{available} values)."
+error.dialog:
+  de: "Der Dateidialog konnte nicht geöffnet werden: %{cause}"
+  en: "Could not open the file dialog: %{cause}"
+error.empty_range:
+  de: "Das Ende muss nach dem Start liegen."
+  en: "The end must be after the start."
+error.in_application:
+  de: "Applikation %{application}: %{reason}"
+  en: "Application %{application}: %{reason}"
+error.in_roi:
+  de: "Applikation %{application}, ROI %{roi}: %{reason}"
+  en: "Application %{application}, ROI %{roi}: %{reason}"
+error.invalid_end:
+  de: "Das Ende muss eine ganze Zahl sein."
+  en: "The end must be a whole number."
+error.invalid_start:
+  de: "Der Start muss eine ganze Zahl sein."
+  en: "The start must be a whole number."
+error.missing_value:
+  de: "In der Baseline fehlt ein Wert oder ist keine Zahl."
+  en: "A value of the baseline is missing or not a number."
+error.no_rois:
+  de: "Die Datei enthält keine ROIs. Erwartet werden Werte ab Spalte C und Zeile 5."
+  en: "The file contains no ROIs. Values are expected from column C and row 5."
+error.overwrites_input:
+  de: "Die Ergebnisse dürfen die geladene Datei nicht überschreiben."
+  en: "The results must not overwrite the loaded file."
+error.read_file:
+  de: "Die Datei konnte nicht gelesen werden: %{cause}"
+  en: "Could not read the file: %{cause}"
+error.worker_stopped:
+  de: "Die Auswertung ist abgestürzt. Bitte das Programm neu starten."
+  en: "The evaluation has crashed. Please restart the program."
+error.write_file:
+  de: "Die Datei konnte nicht gespeichert werden: %{cause}"
+  en: "Could not save the file: %{cause}"
+error.zero_baseline:
+  de: "Die Baseline ist 0, damit lässt sich nicht normalisieren."
+  en: "The baseline is 0, normalising is not possible."
+file.excel:
+  de: "Excel-Datei"
+  en: "Excel file"
+file.load:
+  de: "Datei laden"
+  en: "Load file"
+file.none:
+  de: "Keine Datei geladen"
+  en: "No file loaded"
+input.application_count:
+  de: "Anzahl Applikationen"
+  en: "Application count"
+input.end:
+  de: "%{application} Ende:"
+  en: "%{application} End:"
+input.evaluate:
+  de: "Auswerten"
+  en: "Evaluate"
+input.reset:
+  de: "Zurücksetzen"
+  en: "Reset"
+input.start:
+  de: "%{application} Start:"
+  en: "%{application} Start:"
+results.application:
+  de: "Applikation %{application} (%{start}–%{end}): mittlere Amplitude %{amplitude}"
+  en: "Application %{application} (%{start}–%{end}): mean amplitude %{amplitude}"
+results.export:
+  de: "Exportieren"
+  en: "Export"
+results.exported:
+  de: "Gespeichert: %{file}"
+  en: "Saved: %{file}"
+results.summary:
+  de: "Ausgewertete ROIs: %{rois}"
+  en: "Evaluated ROIs: %{rois}"
+settings.language:
+  de: "Sprache"
+  en: "Language"
+settings.language_system:
+  de: "Wie das System"
+  en: "Like the system"
