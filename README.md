@@ -22,10 +22,18 @@ system, changeable in the window).
    at once.
 3. Set the number of applications and enter name (optional), start and end row
    of each. Rows are counted as Excel shows them. The chart marks the rows used
-   for base and peak. *Highlight* one ROI to see its line, its peaks and
-   their rows, for example to check that the right peak is used.
+   for base and peak; drag the edges of the peak area to move start and end.
+   With
+   *Place in chart* you press the mouse button at the start in the chart and
+   drag to the end. *Highlight* one ROI to see its line, its peaks and
+   their rows, for example to check that the right peak is used. If it is not,
+   click the right one on the line or choose *No response*; *Automatic* undoes
+   it.
 4. *Evaluate* shows the mean amplitude per application.
 5. *Export* saves all results.
+
+Inputs, left out ROIs and corrections are kept for every measurement and come
+back when it is loaded again, even if the file was moved or renamed.
 
 ### Input table
 
@@ -51,7 +59,8 @@ The sheet `Input` is read, or the first sheet if there is none with this name.
 
 The start must be at least row 42, so that there are 40 rows before it. A
 missing value in the base is reported as an error; missing values in the peak
-range are skipped. Values below the base reduce the AUC. Without times it stays
+range are skipped. For a peak corrected by hand the amplitude uses the chosen
+row; with *No response* the peak equals the base, amplitude and AUC are 0. Values below the base reduce the AUC. Without times it stays
 empty.
 
 Version 0.1.0 and the Python predecessor
@@ -63,8 +72,8 @@ and searched the peak three rows later. With row numbers as input their base is
 
 The sheet `Results` has one row per ROI and for each application the columns
 `Base`, `Peak`, `norm Amp` and `AUC` side by side. Amplitudes are Excel formulas. The
-sheet `Applications` lists the rows used, the means and the ROIs that were
-left out.
+sheet `Applications` lists the rows used, the means, the ROIs that were
+left out and the peaks corrected by hand, which are also coloured in `Results`.
 
 ## Installation
 
@@ -82,8 +91,9 @@ dialogs need `zenity` or `kdialog`.
 ## Privacy
 
 Everything stays on your computer; the program makes no network requests. It
-only reads the chosen table, writes the export and stores language and window
-position. The loaded table is never overwritten.
+only reads the chosen table, writes the export and stores language, window
+position and the inputs of earlier evaluations (names, rows, left out ROIs and
+corrections, but no measured values). The loaded table is never overwritten.
 
 ## Contributing
 

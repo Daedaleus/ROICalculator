@@ -18,8 +18,8 @@ chart.focus:
   de: "Hervorheben:"
   en: "Highlight:"
 chart.help:
-  de: "Blau: Mittelwert. Orange: hervorgehobene ROI, Punkte an ihren Peaks. Ziehen verschiebt, Strg + Mausrad zoomt, Doppelklick setzt zurück."
-  en: "Blue: mean. Orange: highlighted ROI, dots at its peaks. Drag to move, Ctrl + wheel to zoom, double-click to reset."
+  de: "Blau: Mittelwert. Orange: hervorgehobene ROI, Punkte an ihren Peaks; ein Klick auf ihre Kurve wählt einen anderen Peak. Start und Ende der blauen Bereiche lassen sich ziehen. Strg + Mausrad zoomt, mittlere Maustaste verschiebt, Doppelklick setzt zurück."
+  en: "Blue: mean. Orange: highlighted ROI, dots at its peaks; click its line to choose another peak. Drag the edges of the blue areas to move start and end. Ctrl + wheel zooms, middle button moves, double-click resets."
 chart.mean:
   de: "Mittelwert"
   en: "Mean"
@@ -29,6 +29,9 @@ chart.no_focus:
 chart.peak:
   de: "Peak"
   en: "Peak"
+chart.placing:
+  de: "Applikation %{application}: Drücke im Grafen am Start die linke Maustaste und ziehe bis zum Ende."
+  en: "Application %{application}: press the left mouse button at the start in the chart and drag to the end."
 chart.point:
   de: "%{name}\nZeile %{row}\n%{value}"
   en: "%{name}\nRow %{row}\n%{value}"
@@ -41,6 +44,12 @@ chart.rows:
 chart.signal:
   de: "Signal"
   en: "Signal"
+correction.automatic:
+  de: "Automatisch"
+  en: "Automatic"
+correction.no_response:
+  de: "Keine Reaktion"
+  en: "No response"
 error.baseline_too_short:
   de: "Der Start muss mindestens Zeile %{first} sein, davor liegen %{rows} Zeilen für die Base."
   en: "The start must be at least row %{first}: %{rows} rows before it are needed for the base."
@@ -116,6 +125,9 @@ input.name:
 input.no_rois:
   de: "Keine"
   en: "None"
+input.place:
+  de: "Im Grafen setzen"
+  en: "Place in chart"
 input.reset:
   de: "Zurücksetzen"
   en: "Reset"
@@ -128,21 +140,33 @@ input.start:
 results.application:
   de: "%{application} (Zeilen %{start}–%{end}): mittlere Amplitude %{amplitude} %"
   en: "%{application} (rows %{start}–%{end}): mean amplitude %{amplitude} %"
+results.corrected:
+  de: "%{result} (von Hand)"
+  en: "%{result} (by hand)"
 results.export:
   de: "Exportieren"
   en: "Export"
 results.exported:
   de: "Gespeichert: %{file}"
   en: "Saved: %{file}"
+results.no_response:
+  de: "%{application}: keine Reaktion, Base %{baseline}"
+  en: "%{application}: no response, base %{baseline}"
 results.roi:
   de: "%{application}: Peak %{peak} in Zeile %{row}, Base %{baseline}, Amplitude %{amplitude} %"
   en: "%{application}: peak %{peak} in row %{row}, base %{baseline}, amplitude %{amplitude} %"
 results.summary:
-  de: "Ausgewertete ROIs: %{rois}, ausgelassen: %{excluded}"
-  en: "Evaluated ROIs: %{rois}, left out: %{excluded}"
+  de: "Ausgewertete ROIs: %{rois}, ausgelassen: %{excluded}, von Hand korrigierte Peaks: %{corrected}"
+  en: "Evaluated ROIs: %{rois}, left out: %{excluded}, peaks corrected by hand: %{corrected}"
 results.with_auc:
   de: "%{result}, AUC %{auc} % · s"
   en: "%{result}, AUC %{auc} % · s"
+saved.discard:
+  de: "Verwerfen"
+  en: "Discard"
+saved.restored:
+  de: "Eingaben der letzten Auswertung wiederhergestellt."
+  en: "Inputs of the last evaluation restored."
 settings.language:
   de: "Sprache"
   en: "Language"

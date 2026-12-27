@@ -65,6 +65,33 @@ impl RowRange {
         self.end
     }
 
+    /// Range between two rows in any order, as far as baseline and table allow;
+    /// `None` if the table is too short.
+    pub fn between(a: usize, b: usize, last_row: usize) -> Option<Self> {
+        let inside = |row: usize| row.min(last_row).max(Self::MIN_START);
+        let rows = Self {
+            start: inside(a.min(b)),
+            end: inside(a.max(b)),
+        };
+        (rows.end <= last_row).then_some(rows)
+    }
+
+    /// Moves the start as far as baseline and end allow.
+    pub fn with_start(self, start: usize) -> Self {
+        Self {
+            start: start.clamp(Self::MIN_START, self.end),
+            ..self
+        }
+    }
+
+    /// Moves the end as far as start and table allow.
+    pub fn with_end(self, end: usize, last_row: usize) -> Self {
+        Self {
+            end: end.clamp(self.start, last_row.max(self.start)),
+            ..self
+        }
+    }
+
     /// Rows averaged as baseline: directly before the start.
     pub fn baseline(self) -> RangeInclusive<usize> {
         self.start - BASELINE_ROWS..=self.start - 1

@@ -73,7 +73,8 @@ pub fn summary(report: &Report) -> String {
     tr!(
         "results.summary",
         rois = report.rois.len(),
-        excluded = report.excluded.len()
+        excluded = report.excluded.len(),
+        corrected = report.corrected().count()
     )
 }
 
@@ -87,15 +88,29 @@ pub fn application_name(application: &Application) -> String {
 
 /// Result of one ROI, to check its peak.
 pub fn roi_result(application: &Application, result: &RoiResult) -> String {
-    let text = tr!(
-        "results.roi",
-        application = application_name(application),
-        peak = result.peak : {:.1},
-        row = result.peak_row,
-        baseline = result.baseline : {:.1},
-        amplitude = result.amplitude : {:.1}
-    );
-    with_area(text, result.auc)
+    let application = application_name(application);
+    let text = match result.peak_row {
+        Some(row) => {
+            let text = tr!(
+                "results.roi",
+                application = application,
+                peak = result.peak : {:.1},
+                row = row,
+                baseline = result.baseline : {:.1},
+                amplitude = result.amplitude : {:.1}
+            );
+            with_area(text, result.auc)
+        }
+        None => tr!(
+            "results.no_response",
+            application = application,
+            baseline = result.baseline : {:.1}
+        ),
+    };
+    match result.correction {
+        Some(_) => tr!("results.corrected", result = text),
+        None => text,
+    }
 }
 
 fn with_area(text: String, area: Option<f64>) -> String {

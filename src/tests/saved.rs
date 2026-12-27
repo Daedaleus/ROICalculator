@@ -1,0 +1,75 @@
+use super::*;
+use crate::evaluation::{ApplicationNumber, Correction, Measurement};
+use crate::testutil::{measurement, roi, times};
+
+fn evaluation(name: &str) -> SavedEvaluation {
+    let mut corrections = Corrections::default();
+    corrections.set(
+        ApplicationNumber(1),
+        RoiNumber(3),
+        Some(Correction::Peak(47)),
+    );
+    SavedEvaluation {
+        applications: vec![ApplicationInput {
+            name: name.into(),
+            start: "42".into(),
+            end: "50".into(),
+        }],
+        excluded: [RoiNumber(2)].into(),
+        corrections,
+    }
+}
+
+fn fingerprint(value: f64) -> Fingerprint {
+    let measurement = Measurement {
+        rois: vec![roi(1, &[value])],
+        times: times(2),
+    };
+    measurement.fingerprint()
+}
+
+/// Changes make the evaluations of users unreadable.
+#[test]
+fn stored_format() {
+    let mut saved = SavedEvaluations::default();
+    saved.store(measurement().fingerprint(), evaluation("A"));
+    let text = concat!(
+        r#"{"version":1,"entries":[[13021042959621914974,{"applications":"#,
+        r#"[{"name":"A","start":"42","end":"50"}],"excluded":[2],"#,
+        r#""corrections":[[1,3,{"Peak":47}]]}]]}"#
+    );
+    assert_eq!(serde_json::to_string(&saved).unwrap(), text);
+    assert_eq!(
+        serde_json::from_str::<SavedEvaluations>(text).unwrap(),
+        saved
+    );
+}
+
+#[test]
+fn a_new_evaluation_replaces_the_earlier_one() {
+    let mut saved = SavedEvaluations::default();
+    let (first, second) = (fingerprint(1.0), fingerprint(2.0));
+    saved.store(first, evaluation("A"));
+    saved.store(second, evaluation("B"));
+    saved.store(first, evaluation("C"));
+    assert_eq!(saved.get(first), Some(&evaluation("C")));
+    assert_eq!(saved.get(second), Some(&evaluation("B")));
+
+    let empty = SavedEvaluation {
+        applications: vec![ApplicationInput::default()],
+        ..SavedEvaluation::default()
+    };
+    saved.store(first, empty);
+    assert_eq!(saved.get(first), None);
+}
+
+#[test]
+fn the_oldest_evaluations_are_dropped() {
+    let mut saved = SavedEvaluations::default();
+    for number in 0..=MAX_ENTRIES {
+        saved.store(fingerprint(number as f64), evaluation("A"));
+    }
+    assert_eq!(saved.entries.len(), MAX_ENTRIES);
+    assert_eq!(saved.get(fingerprint(0.0)), None);
+    assert!(saved.get(fingerprint(1.0)).is_some());
+}

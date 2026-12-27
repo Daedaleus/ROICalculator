@@ -2,12 +2,13 @@
 
 use std::collections::BTreeSet;
 
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use super::{Measurement, Roi, RoiError, RoiNumber, RoiResult, RowRange, TimeAxis};
+use super::{Corrections, Measurement, Roi, RoiError, RoiNumber, RoiResult, RowRange, TimeAxis};
 
 /// Number of an application, counted from 1 in the order of the inputs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ApplicationNumber(pub usize);
 
 /// Application of a substance during the measurement.
@@ -50,10 +51,24 @@ pub struct Report {
     pub applications: Vec<ApplicationReport>,
 }
 
+impl Report {
+    /// Results with a peak corrected by hand.
+    pub fn corrected(&self) -> impl Iterator<Item = (&Application, RoiNumber, &RoiResult)> {
+        self.applications.iter().flat_map(|report| {
+            self.rois
+                .iter()
+                .zip(&report.results)
+                .filter(|(_, result)| result.correction.is_some())
+                .map(|(roi, result)| (&report.application, *roi, result))
+        })
+    }
+}
+
 /// Evaluates every ROI that is not excluded for every application.
 pub fn evaluate(
     measurement: &Measurement,
     excluded: &BTreeSet<RoiNumber>,
+    corrections: &Corrections,
     applications: &[Application],
 ) -> Result<Report, EvaluationError> {
     let rois: Vec<&Roi> = measurement.included(excluded).collect();
@@ -65,7 +80,9 @@ pub fn evaluate(
         excluded: excluded.iter().copied().collect(),
         applications: applications
             .iter()
-            .map(|application| evaluate_application(&rois, &measurement.times, application))
+            .map(|application| {
+                evaluate_application(&rois, &measurement.times, corrections, application)
+            })
             .collect::<Result<_, _>>()?,
     })
 }
@@ -73,12 +90,14 @@ pub fn evaluate(
 fn evaluate_application(
     rois: &[&Roi],
     times: &TimeAxis,
+    corrections: &Corrections,
     application: &Application,
 ) -> Result<ApplicationReport, EvaluationError> {
     let results = rois
         .iter()
         .map(|roi| {
-            roi.evaluate(application.rows, times)
+            let correction = corrections.get(application.number, roi.number);
+            roi.evaluate_corrected(application.rows, times, correction)
                 .map_err(|source| EvaluationError::Roi {
                     application: application.number,
                     roi: roi.number,

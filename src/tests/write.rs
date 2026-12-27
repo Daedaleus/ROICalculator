@@ -1,7 +1,7 @@
 use calamine::{Data, Reader, Xlsx, open_workbook};
 
 use super::*;
-use crate::testutil::report;
+use crate::testutil::{corrected_report, report};
 
 fn rows(path: &Path, sheet: &str) -> Vec<Vec<String>> {
     let mut workbook: Xlsx<_> = open_workbook(path).unwrap();
@@ -126,6 +126,17 @@ fn areas_stay_empty_without_times() {
     let (_directory, path) = written(&report);
     assert_eq!(rows(&path, "Results")[2][5], "");
     assert_eq!(rows(&path, "Applications")[1][6], "");
+}
+
+#[test]
+fn corrections_are_listed_below_the_applications() {
+    let (_directory, path) = written(&corrected_report());
+    let applications = rows(&path, "Applications");
+    assert_eq!(applications[4][..2], ["Excluded ROIs", "2"]);
+    assert_eq!(applications[6][..3], CORRECTIONS_HEADER);
+    assert_eq!(applications[7][..3], ["Substance A", "3", NO_RESPONSE]);
+    assert_eq!(applications[8][..3], ["Application 2", "1", "92"]);
+    assert_eq!(rows(&path, "Results")[3][2..5], ["10", "10", "0"]);
 }
 
 #[test]

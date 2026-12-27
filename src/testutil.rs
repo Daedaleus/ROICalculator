@@ -5,8 +5,8 @@ use std::path::Path;
 use rust_xlsxwriter::Workbook;
 
 use crate::evaluation::{
-    Application, ApplicationNumber, FIRST_ROW, Measurement, Report, Roi, RoiNumber, RowRange,
-    TimeAxis, evaluate,
+    Application, ApplicationNumber, Correction, Corrections, FIRST_ROW, Measurement, Report, Roi,
+    RoiNumber, RowRange, TimeAxis, evaluate,
 };
 
 pub fn rows(start: usize, end: usize) -> RowRange {
@@ -56,11 +56,27 @@ pub fn measurement() -> Measurement {
 /// [`measurement`] without ROI 2; only the first of two applications has a
 /// name and a reaction.
 pub fn report() -> Report {
+    report_with(&Corrections::default())
+}
+
+/// [`report`] with "no response" for ROI 3 in the first application and
+/// another peak for ROI 1 in the second one.
+pub fn corrected_report() -> Report {
+    let mut corrections = Corrections::default();
+    let no_response = Some(Correction::NoResponse);
+    corrections.set(ApplicationNumber(1), RoiNumber(3), no_response);
+    let peak = Some(Correction::Peak(92));
+    corrections.set(ApplicationNumber(2), RoiNumber(1), peak);
+    report_with(&corrections)
+}
+
+fn report_with(corrections: &Corrections) -> Report {
     let applications = [
         application(1, "Substance A", rows(42, 50)),
         application(2, "", rows(90, 95)),
     ];
-    evaluate(&measurement(), &[RoiNumber(2)].into(), &applications).unwrap()
+    let excluded = [RoiNumber(2)].into();
+    evaluate(&measurement(), &excluded, corrections, &applications).unwrap()
 }
 
 /// Writes a measurement table: headings, then labels, time and one column per

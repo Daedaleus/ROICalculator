@@ -3,12 +3,14 @@
 //! - `theme`: design tokens (sizes, spacing, colours)
 //! - `atoms`, `molecules`, `organisms`: building blocks, small to large
 //! - `chart`: signal over time with the evaluated ranges
+//! - `example`: generated data for the screenshot
 //! - `state`: inputs and results shown on the page
 //! - `worker`: background thread for reading and writing files
 //! - `screenshot`: image of the interface for the README
 
 mod atoms;
 mod chart;
+mod example;
 mod molecules;
 mod organisms;
 mod screenshot;
@@ -21,6 +23,7 @@ use std::path::PathBuf;
 use eframe::egui;
 use native_dialog::DialogBuilder;
 
+use crate::saved::SavedEvaluations;
 use crate::settings::Settings;
 use crate::workbook;
 use crate::{i18n, tr};
@@ -33,6 +36,7 @@ use worker::{Job, Worker};
 /// Also names the directory of the stored settings.
 const APP_ID: &str = "roicalc";
 const SETTINGS_KEY: &str = "settings";
+const EVALUATIONS_KEY: &str = "evaluations";
 /// Added to the name of the measurement table.
 const EXPORT_SUFFIX: &str = "-results";
 const SCREENSHOT_STORAGE: &str = "roicalc-screenshot.ron";
@@ -80,10 +84,14 @@ impl RoiCalculator {
             .storage
             .and_then(|storage| eframe::get_value(storage, SETTINGS_KEY))
             .unwrap_or_default();
+        let saved: SavedEvaluations = cc
+            .storage
+            .and_then(|storage| eframe::get_value(storage, EVALUATIONS_KEY))
+            .unwrap_or_default();
         i18n::set(settings.language.resolve());
         Self {
             settings,
-            state: State::default(),
+            state: State::new(saved),
             worker: Worker::start(cc.egui_ctx.clone()),
             screenshot: None,
         }
@@ -95,7 +103,7 @@ impl RoiCalculator {
         cc.egui_ctx.set_theme(egui::Theme::Light);
         Self {
             settings: Settings::default(),
-            state: State::example(),
+            state: example::state(),
             worker: Worker::start(cc.egui_ctx.clone()),
             screenshot: Some(Screenshot::new(path)),
         }
@@ -112,6 +120,13 @@ impl RoiCalculator {
             Action::ChangeRois(RoiChange::Toggle(roi)) => self.state.toggle_roi(roi),
             Action::ChangeRois(RoiChange::All(included)) => self.state.include_all(included),
             Action::Focus(focus) => self.state.focus(focus),
+            Action::Correct(application, correction) => {
+                self.state.correct(application, correction);
+            }
+            Action::SetRows(application, rows) => self.state.set_rows(application, rows),
+            Action::ChoosePlacing(application) => self.state.choose_placing(application),
+            Action::FinishPlacing(rows) => self.state.finish_placing(rows),
+            Action::StartOver => self.state.start_over(),
             Action::Evaluate => self.state.evaluate(),
             Action::Export => self.export(),
         }
@@ -206,6 +221,7 @@ impl eframe::App for RoiCalculator {
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         if self.screenshot.is_none() {
             eframe::set_value(storage, SETTINGS_KEY, &self.settings);
+            eframe::set_value(storage, EVALUATIONS_KEY, self.state.saved());
         }
     }
 

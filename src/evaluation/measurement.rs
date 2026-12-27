@@ -2,7 +2,13 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::{Deserialize, Serialize};
+
 use super::{FIRST_ROW, Roi, RoiNumber};
+
+/// Recognises a measurement by its values, wherever its file is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Fingerprint(u64);
 
 /// Time of every table row, as far as the table contains it.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -26,6 +32,29 @@ pub struct Measurement {
 }
 
 impl Measurement {
+    /// FNV-1a over all values: stored, so it must never change. (The hasher of
+    /// the standard library may differ between versions.)
+    pub fn fingerprint(&self) -> Fingerprint {
+        const OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+        const PRIME: u64 = 0x0100_0000_01b3;
+        let points = self.rois.iter().flat_map(|roi| {
+            roi.points()
+                .flat_map(|(row, value)| [roi.number.0 as u64, row as u64, value.to_bits()])
+        });
+        let bytes = points.flat_map(u64::to_le_bytes);
+        Fingerprint(bytes.fold(OFFSET, |hash, byte| {
+            (hash ^ u64::from(byte)).wrapping_mul(PRIME)
+        }))
+    }
+
+    pub fn last_row(&self) -> usize {
+        self.rois
+            .iter()
+            .map(Roi::last_row)
+            .max()
+            .unwrap_or(FIRST_ROW)
+    }
+
     /// ROIs to evaluate. Users leave some out on purpose, for example because
     /// a cell does not react; the others keep their number.
     pub fn included(&self, excluded: &BTreeSet<RoiNumber>) -> impl Iterator<Item = &Roi> {

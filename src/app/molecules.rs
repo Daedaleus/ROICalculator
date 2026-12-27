@@ -1,12 +1,13 @@
 //! Combinations of a few atoms with one task.
 
-use eframe::egui::{ComboBox, Ui};
+use eframe::egui::{Button, ComboBox, Ui};
 
-use super::state::{ApplicationInput, Focus, Loaded};
+use super::state::{Focus, Loaded};
 use super::{atoms, theme};
-use crate::evaluation::{ApplicationNumber, RoiNumber};
+use crate::evaluation::{Application, ApplicationNumber, Correction, RoiNumber, RoiResult};
 use crate::i18n::{Language, Locale};
-use crate::tr;
+use crate::saved::ApplicationInput;
+use crate::{present, tr};
 
 /// Choice of the interface language; returns the new one after a change.
 pub fn language_choice(ui: &mut Ui, current: Language) -> Option<Language> {
@@ -29,15 +30,57 @@ fn language_name(language: Language) -> String {
     }
 }
 
-/// Name, start and end of one application; returns whether one of them changed.
-pub fn application(ui: &mut Ui, number: ApplicationNumber, input: &mut ApplicationInput) -> bool {
+pub enum ApplicationChange {
+    Edited,
+    /// Rows should be set in the chart, or no longer.
+    Place,
+}
+
+/// Name, start and end of one application. `placing` tells whether its rows are
+/// being set in the chart; `None` without a chart.
+pub fn application(
+    ui: &mut Ui,
+    number: ApplicationNumber,
+    input: &mut ApplicationInput,
+    placing: Option<bool>,
+) -> Option<ApplicationChange> {
     let name_label = tr!("input.name", application = number.0);
     let name = atoms::text_input(ui, name_label, &mut input.name, theme::NAME_INPUT_WIDTH);
     let row_width = theme::ROW_INPUT_WIDTH;
     let start = atoms::text_input(ui, tr!("input.start"), &mut input.start, row_width);
     let end = atoms::text_input(ui, tr!("input.end"), &mut input.end, row_width);
+    let place = placing.is_some_and(|active| {
+        let button = Button::new(tr!("input.place")).selected(active);
+        ui.add(button).clicked()
+    });
     ui.end_row();
-    name || start || end
+    if place {
+        Some(ApplicationChange::Place)
+    } else {
+        (name || start || end).then_some(ApplicationChange::Edited)
+    }
+}
+
+/// Result of the focused ROI for one application with its correction; returns
+/// the new correction after a click.
+pub fn roi_result(
+    ui: &mut Ui,
+    application: &Application,
+    result: &RoiResult,
+) -> Option<Option<Correction>> {
+    ui.horizontal(|ui| {
+        ui.label(present::roi_result(application, result));
+        let no_response = Some(Correction::NoResponse);
+        if result.correction != no_response
+            && ui.small_button(tr!("correction.no_response")).clicked()
+        {
+            return Some(no_response);
+        }
+        let automatic =
+            result.correction.is_some() && ui.small_button(tr!("correction.automatic")).clicked();
+        automatic.then_some(None)
+    })
+    .inner
 }
 
 /// Change of the ROIs to evaluate.
