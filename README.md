@@ -60,7 +60,9 @@ The sheet `Input` is read, or the first sheet if there is none with this name.
 The start must be at least row 42, so that there are 40 rows before it. A
 missing value in the base is reported as an error; missing values in the peak
 range are skipped. For a peak corrected by hand the amplitude uses the chosen
-row; with *No response* the peak equals the base, amplitude and AUC are 0.
+row; with *No response* the peak equals the base, amplitude and AUC are 0. The same
+happens automatically if the mean of 3 neighbouring rows never rises above a
+limit, 6 % of the base unless changed; 0 % turns this off.
 Without times the AUC stays empty.
 
 Divided by the base, like the amplitude, the AUC does not depend on how bright a
@@ -84,7 +86,7 @@ and searched the peak three rows later. With row numbers as input their base is
 
 The sheet `Results` has one row per ROI and for each application the columns
 `Base`, `Peak`, `norm Amp` and `AUC` side by side. Amplitudes are Excel formulas. The
-sheet `Applications` lists the rows used, the means, the ROIs that were
+sheet `Applications` lists the rows used, the means, the limit for no response, the ROIs that were
 left out and the peaks corrected by hand, which are also coloured in `Results`.
 
 ## Installation

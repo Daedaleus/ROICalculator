@@ -89,9 +89,10 @@ impl RoiCalculator {
             .and_then(|storage| eframe::get_value(storage, EVALUATIONS_KEY))
             .unwrap_or_default();
         i18n::set(settings.language.resolve());
+        let response_limit = settings.response_limit;
         Self {
             settings,
-            state: State::new(saved),
+            state: State::new(saved, response_limit),
             worker: Worker::start(cc.egui_ctx.clone()),
             screenshot: None,
         }
@@ -114,6 +115,10 @@ impl RoiCalculator {
             Action::SetLanguage(language) => {
                 self.settings.language = language;
                 i18n::set(language.resolve());
+            }
+            Action::SetResponseLimit(limit) => {
+                self.settings.response_limit = limit;
+                self.state.set_response_limit(limit);
             }
             Action::LoadFile => self.choose_input(),
             Action::Reset => self.state.reset(),
@@ -203,7 +208,8 @@ impl eframe::App for RoiCalculator {
                     // While a job runs, its inputs must not change.
                     let page = ui
                         .add_enabled_ui(!self.state.is_busy(), |ui| {
-                            let form = organisms::form(ui, &mut self.state);
+                            let form =
+                                organisms::form(ui, &mut self.state, self.settings.response_limit);
                             form.or(organisms::results(ui, &self.state))
                         })
                         .inner;

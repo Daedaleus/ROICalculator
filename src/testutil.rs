@@ -76,7 +76,7 @@ fn report_with(corrections: &Corrections) -> Report {
         application(2, "", rows(90, 95)),
     ];
     let excluded = [RoiNumber(2)].into();
-    evaluate(&measurement(), &excluded, corrections, &applications).unwrap()
+    evaluate(&measurement(), &excluded, corrections, 0.0, &applications).unwrap()
 }
 
 /// Writes a measurement table: headings, then labels, time and one column per

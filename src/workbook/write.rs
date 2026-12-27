@@ -41,6 +41,7 @@ const APPLICATIONS_HEADER: [&str; 7] = [
 ];
 
 const EXCLUDED_LABEL: &str = "Excluded ROIs";
+const RESPONSE_LIMIT_LABEL: &str = "No response below (% of Base)";
 const CORRECTIONS_HEADER: [&str; 3] = ["Corrected by hand", "ROI", "Peak Row"];
 const NO_RESPONSE: &str = "no response";
 /// Background of peaks corrected by hand.
@@ -161,6 +162,9 @@ fn write_applications(sheet: &mut Worksheet, report: &Report) -> Result<(), Xlsx
     }
     // Below the table, each after an empty row.
     let mut row = report.applications.len() as u32 + 2;
+    sheet.write_with_format(row, 0, RESPONSE_LIMIT_LABEL, &bold)?;
+    sheet.write_with_format(row, 1, report.response_limit, &number)?;
+    row += 2;
     if !report.excluded.is_empty() {
         let numbers: Vec<String> = report.excluded.iter().map(|r| r.0.to_string()).collect();
         sheet.write_with_format(row, 0, EXCLUDED_LABEL, &bold)?;

@@ -27,7 +27,7 @@ fn area_belongs_to_the_used_peak() {
     let automatic = evaluate(&roi, 60, 70).unwrap();
     assert_eq!(automatic.auc(), Some(400.0));
     let correction = Some(Correction::Peak(68));
-    let corrected = roi.evaluate_corrected(rows(60, 70), &times(100), correction);
+    let corrected = roi.evaluate_with(rows(60, 70), &times(100), 0.0, correction);
     assert_eq!(corrected.unwrap().auc(), Some(300.0));
 }
 
@@ -96,7 +96,7 @@ fn points_carry_their_table_row() {
 fn corrections_replace_the_highest_value() {
     let roi = roi(1, &values(100, &[(62, 30.0), (68, 25.0)]));
     let corrected = |correction| {
-        roi.evaluate_corrected(rows(60, 70), &times(100), Some(correction))
+        roi.evaluate_with(rows(60, 70), &times(100), 0.0, Some(correction))
             .unwrap()
     };
     let peak = corrected(Correction::Peak(68));
@@ -115,6 +115,32 @@ fn corrections_replace_the_highest_value() {
 fn corrected_peaks_outside_of_the_application_do_not_count() {
     let roi = roi(1, &values(100, &[(62, 30.0)]));
     let correction = Some(Correction::Peak(71));
-    let result = roi.evaluate_corrected(rows(60, 70), &times(100), correction);
+    let result = roi.evaluate_with(rows(60, 70), &times(100), 0.0, correction);
     assert_eq!(result, evaluate(&roi, 60, 70));
+}
+
+#[test]
+fn small_rises_and_single_rows_are_no_response() {
+    let evaluate = |exceptions: &[(usize, f64)], correction| {
+        let roi = roi(1, &values(100, exceptions));
+        roi.evaluate_with(rows(60, 70), &times(100), 6.0, correction)
+            .unwrap()
+    };
+    // Means of three rows: +5 %, +10 %.
+    let noise = [(65, 11.5)];
+    let reaction = [(64, 11.0), (65, 11.0), (66, 11.0)];
+    let result = evaluate(&noise, None);
+    assert_eq!((result.peak_row, result.amplitude), (None, 0.0));
+    assert_eq!((result.auc(), result.correction), (Some(0.0), None));
+    assert_eq!(evaluate(&reaction, None).peak_row, Some(64));
+
+    let by_hand = Some(Correction::Peak(65));
+    assert_eq!(evaluate(&noise, by_hand).peak_row, Some(65));
+}
+
+#[test]
+fn the_limit_works_with_fewer_than_three_rows() {
+    let roi = roi(1, &values(100, &[(60, 15.0)]));
+    let result = roi.evaluate_with(rows(60, 60), &times(100), 6.0, None);
+    assert_eq!(result.unwrap().peak, 15.0);
 }

@@ -10,6 +10,9 @@ use super::rows::{BASELINE_ROWS, FIRST_ROW};
 use super::{Correction, RowRange, TimeAxis};
 
 const PERCENT: f64 = 100.0;
+/// Rows averaged to decide whether a ROI reacts: noise is only one row long, a
+/// reaction several.
+const RESPONSE_ROWS: usize = 3;
 
 /// Number of a ROI, counted from 1 in the order of the table columns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -45,9 +48,9 @@ impl RoiResult {
     /// bright and dark cells are comparable, like the amplitude. 0 without a
     /// response, `None` without times.
     pub fn auc(&self) -> Option<f64> {
-        match self.correction {
-            Some(Correction::NoResponse) => Some(0.0),
-            _ => self.area.map(|area| PERCENT * area.area / self.baseline),
+        match self.peak_row {
+            Some(_) => self.area.map(|area| PERCENT * area.area / self.baseline),
+            None => Some(0.0),
         }
     }
 }
@@ -99,25 +102,28 @@ impl Roi {
         })
     }
 
-    /// Like [`Self::evaluate`] with a correction by hand. A corrected peak
+    /// Like [`Self::evaluate`], but without a peak if the ROI rises by less than
+    /// `limit` percent. A correction by hand comes first; a corrected peak
     /// counts only inside of the application, which may have changed since.
-    pub fn evaluate_corrected(
+    pub fn evaluate_with(
         &self,
         rows: RowRange,
         times: &TimeAxis,
+        limit: f64,
         correction: Option<Correction>,
     ) -> Result<RoiResult, RoiError> {
         let automatic = self.evaluate(rows, times)?;
         let baseline = automatic.baseline;
+        let no_response = |correction| RoiResult {
+            baseline,
+            peak: baseline,
+            peak_row: None,
+            amplitude: 0.0,
+            area: None,
+            correction,
+        };
         Ok(match correction {
-            Some(Correction::NoResponse) => RoiResult {
-                peak: baseline,
-                peak_row: None,
-                amplitude: 0.0,
-                area: None,
-                correction,
-                ..automatic
-            },
+            Some(Correction::NoResponse) => no_response(correction),
             Some(Correction::Peak(row)) if rows.peak().contains(&row) => {
                 let peak = self.value(row)?;
                 RoiResult {
@@ -129,8 +135,19 @@ impl Roi {
                     ..automatic
                 }
             }
-            Some(Correction::Peak(_)) | None => automatic,
+            _ if self.highest_rise(rows, baseline) < limit => no_response(None),
+            _ => automatic,
         })
+    }
+
+    /// Highest rise of neighbouring rows together, in percent of the baseline.
+    fn highest_rise(&self, rows: RowRange, baseline: f64) -> f64 {
+        let values: Vec<f64> = rows.peak().filter_map(|r| self.value(r).ok()).collect();
+        let means = values
+            .windows(RESPONSE_ROWS.min(values.len()).max(1))
+            .map(|near| near.iter().sum::<f64>() / near.len() as f64);
+        let highest = means.fold(f64::NEG_INFINITY, f64::max);
+        PERCENT * (highest - baseline) / baseline
     }
 
     fn area(&self, rows: RowRange, times: &TimeAxis, peak_row: usize) -> Option<PeakArea> {

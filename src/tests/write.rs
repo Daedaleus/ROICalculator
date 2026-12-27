@@ -104,14 +104,15 @@ fn applications_sheet_shows_rows_and_excluded_rois() {
         applications[1],
         ["Substance A", "42", "50", "2-41", "42-50", "200", "400"]
     );
-    assert_eq!(applications[4][..2], ["Excluded ROIs", "2"]);
+    assert_eq!(applications[4][..2], [RESPONSE_LIMIT_LABEL, "0"]);
+    assert_eq!(applications[6][..2], ["Excluded ROIs", "2"]);
 
     let complete = Report {
         excluded: Vec::new(),
         ..report()
     };
     let (_directory, path) = written(&complete);
-    assert_eq!(rows(&path, "Applications").len(), 3);
+    assert_eq!(rows(&path, "Applications").len(), 5);
 }
 
 #[test]
@@ -132,10 +133,10 @@ fn areas_stay_empty_without_times() {
 fn corrections_are_listed_below_the_applications() {
     let (_directory, path) = written(&corrected_report());
     let applications = rows(&path, "Applications");
-    assert_eq!(applications[4][..2], ["Excluded ROIs", "2"]);
-    assert_eq!(applications[6][..3], CORRECTIONS_HEADER);
-    assert_eq!(applications[7][..3], ["Substance A", "3", NO_RESPONSE]);
-    assert_eq!(applications[8][..3], ["Application 2", "1", "92"]);
+    assert_eq!(applications[6][..2], ["Excluded ROIs", "2"]);
+    assert_eq!(applications[8][..3], CORRECTIONS_HEADER);
+    assert_eq!(applications[9][..3], ["Substance A", "3", NO_RESPONSE]);
+    assert_eq!(applications[10][..3], ["Application 2", "1", "92"]);
     assert_eq!(rows(&path, "Results")[3][2..5], ["10", "10", "0"]);
 }
 

@@ -14,6 +14,7 @@ const GITHUB_LABEL: &str = "GitHub";
 
 pub enum Action {
     SetLanguage(Language),
+    SetResponseLimit(f64),
     LoadFile,
     Reset,
     ChangeRois(RoiChange),
@@ -43,7 +44,7 @@ pub fn header(ui: &mut Ui, language: Language) -> Option<Action> {
 }
 
 /// File, ROIs and applications.
-pub fn form(ui: &mut Ui, state: &mut State) -> Option<Action> {
+pub fn form(ui: &mut Ui, state: &mut State, response_limit: f64) -> Option<Action> {
     let mut action = None;
     match state.loaded() {
         Some(loaded) => ui.label(loaded.file.display().to_string()),
@@ -95,6 +96,9 @@ pub fn form(ui: &mut Ui, state: &mut State) -> Option<Action> {
     }
     atoms::section_separator(ui);
 
+    if let Some(limit) = molecules::response_limit(ui, response_limit) {
+        action = Some(Action::SetResponseLimit(limit));
+    }
     let evaluate = Button::new(tr!("input.evaluate"));
     if ui.add_enabled(state.loaded().is_some(), evaluate).clicked() {
         action = Some(Action::Evaluate);
