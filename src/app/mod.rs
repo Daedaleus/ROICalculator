@@ -18,9 +18,11 @@ mod state;
 mod theme;
 mod worker;
 
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 
-use eframe::egui;
+use eframe::egui_wgpu::{WgpuConfiguration, WgpuSetup};
+use eframe::{egui, wgpu};
 use native_dialog::DialogBuilder;
 
 use crate::evaluation::{RoiNumber, Trace};
@@ -45,7 +47,34 @@ const SCREENSHOT_STORAGE: &str = "roicalc-screenshot.ron";
 const ICON: &[u8] = include_bytes!("../../assets/icon.png");
 
 /// Opens the window; with `screenshot` only to save an image of it.
+///
+/// Uses only DirectX 12 on Windows, and everything else only if that fails:
+/// merely loading the Vulkan driver crashes the program on some computers with
+/// Intel graphics. The variable `WGPU_BACKEND` overrides the choice.
 pub fn run(screenshot: Option<PathBuf>) -> eframe::Result {
+    if !cfg!(windows) || wgpu::Backends::from_env().is_some() {
+        return open_window(screenshot, WgpuConfiguration::default(), &Cell::new(false));
+    }
+    let mut preferred = WgpuConfiguration::default();
+    if let WgpuSetup::CreateNew(setup) = &mut preferred.wgpu_setup {
+        setup.instance_descriptor.backends = wgpu::Backends::DX12;
+    }
+    let started = Cell::new(false);
+    match open_window(screenshot.clone(), preferred, &started) {
+        Err(eframe::Error::Wgpu(error)) if !started.get() => {
+            log::warn!("DirectX 12 is not available, trying the others: {error}");
+            open_window(screenshot, WgpuConfiguration::default(), &started)
+        }
+        result => result,
+    }
+}
+
+/// Returns when the window is closed; `started` tells whether it was open.
+fn open_window(
+    screenshot: Option<PathBuf>,
+    graphics: WgpuConfiguration,
+    started: &Cell<bool>,
+) -> eframe::Result {
     let title = format!("{} {}", tr!("app.title"), env!("CARGO_PKG_VERSION"));
     let icon = eframe::icon_data::from_png_bytes(ICON).expect("the icon is a valid PNG file");
     let options = eframe::NativeOptions {
@@ -59,12 +88,14 @@ pub fn run(screenshot: Option<PathBuf>) -> eframe::Result {
         persistence_path: screenshot
             .is_some()
             .then(|| std::env::temp_dir().join(SCREENSHOT_STORAGE)),
+        wgpu_options: graphics,
         ..Default::default()
     };
     eframe::run_native(
         APP_ID,
         options,
         Box::new(|cc| {
+            started.set(true);
             Ok(Box::new(match screenshot {
                 Some(path) => RoiCalculator::for_screenshot(cc, path),
                 None => RoiCalculator::new(cc),

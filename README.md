@@ -49,6 +49,10 @@ start it. Nothing has to be installed.
 | Windows (x64) | `roicalc-windows-x64.exe` | Not code-signed. If SmartScreen warns: *More info* > *Run anyway* |
 | Linux (x64) | `roicalc-linux-x64` | Make it executable with `chmod +x`; the file dialogs need `zenity` or `kdialog` |
 
+On Windows the program uses DirectX 12, and other graphics interfaces only if that
+is not available. The environment variable `WGPU_BACKEND` (e.g. `vulkan`, `gl`)
+chooses another one.
+
 <details>
 <summary>Verify the download</summary>
 
