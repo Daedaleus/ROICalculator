@@ -14,9 +14,8 @@ pub const PAGE_MARGIN: i8 = 22;
 pub const SECTION_SPACING: f32 = 12.0;
 pub const CORNER_RADIUS: u8 = 6;
 
-/// Below this width the header needs a second line for the statements.
-pub const WIDE_HEADER: f32 = 1200.0;
-pub const HEADER_FIELD_WIDTH: f32 = 70.0;
+/// The fields of the header share its width up to this one.
+pub const HEADER_FIELD_WIDTH: f32 = 240.0;
 pub const ROI_LIST_WIDTH: f32 = 248.0;
 pub const ROI_ROW_HEIGHT: f32 = 28.0;
 pub const START_LIST_WIDTH: f32 = 400.0;

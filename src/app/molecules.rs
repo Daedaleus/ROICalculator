@@ -84,9 +84,15 @@ pub fn labels(ui: &mut Ui, current: &Labels) -> Option<Labels> {
         ),
     ];
     let mut changed = false;
-    for (label, value, help) in fields {
-        changed |= atoms::header_input(ui, label, value, help);
-    }
+    ui.horizontal(|ui| {
+        let count = fields.len() as f32;
+        let gaps = (count - 1.0) * ui.spacing().item_spacing.x;
+        let width = (ui.available_width() - gaps) / count;
+        let width = width.min(theme::HEADER_FIELD_WIDTH);
+        for (label, value, help) in fields {
+            changed |= atoms::header_input(ui, label, value, help, width);
+        }
+    });
     changed.then_some(labels)
 }
 

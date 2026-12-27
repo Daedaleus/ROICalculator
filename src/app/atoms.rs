@@ -29,13 +29,21 @@ fn labelled(ui: &mut Ui, label: &str, input: TextEdit<'_>) -> bool {
 }
 
 /// Input on the dark header with its label inside.
-pub fn header_input(ui: &mut Ui, label: String, value: &mut String, help: String) -> bool {
+pub fn header_input(
+    ui: &mut Ui,
+    label: String,
+    value: &mut String,
+    help: String,
+    width: f32,
+) -> bool {
     let colors = theme::palette(ui);
+    let margin = Margin::symmetric(10, 1);
     let field = Frame::new()
         .fill(colors.header_field)
         .corner_radius(theme::CORNER_RADIUS)
-        .inner_margin(Margin::symmetric(10, 1));
+        .inner_margin(margin);
     let field = field.show(ui, |ui| {
+        ui.set_width(width - margin.sum().x);
         let content = ui.horizontal(|ui| {
             let label = ui.label(RichText::new(label).color(colors.header_weak_text));
             let input = TextEdit::singleline(value)
@@ -44,7 +52,7 @@ pub fn header_input(ui: &mut Ui, label: String, value: &mut String, help: String
                 .align(Align2::LEFT_CENTER)
                 .text_color(colors.header_text)
                 .hint_text(RichText::new("–").color(colors.header_weak_text))
-                .desired_width(theme::HEADER_FIELD_WIDTH);
+                .desired_width(ui.available_width());
             ui.add(input).labelled_by(label.id).changed()
         });
         content.inner
