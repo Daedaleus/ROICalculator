@@ -122,7 +122,7 @@ fn quantile(samples: &[Sample], share: f64) -> Option<f64> {
 
 fn mean_time(samples: &[Sample]) -> Option<f64> {
     let sum: f64 = samples.iter().map(|sample| sample.time).sum();
-    (!samples.is_empty()).then(|| sum / samples.len() as f64)
+    (!samples.is_empty()).then_some(sum / samples.len() as f64)
 }
 
 /// Straight line through two points; horizontal if one has no time, because
