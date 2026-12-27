@@ -2,16 +2,59 @@
 
 [← Back to the README](../README.md)
 
-## Exported file
+*Export* saves two files with matching names:
+
+| File | For |
+|---|---|
+| `name.xlsx` | Reading: [Excel file](#excel-file) with results and summary |
+| `name_long.csv` | Statistics, e.g. in R: [long format](#csv-file), one row per cell and application |
+
+Both are saved, or none of them.
+
+## Excel file
 
 | Sheet | Content |
 |---|---|
 | `Results` | One row per ROI, and for each application `Base`, `Peak`, `norm Amp` and `AUC` side by side. Amplitudes are Excel formulas, peaks corrected by hand are coloured |
-| `Applications` | Rows used, means, limit for no response, left out ROIs and peaks corrected by hand |
+| `Applications` | For each measurement: animal, slice, sex, group, experiment type, app version, rows used, treatments, means, limit for no response, peaks corrected by hand, left out ROIs with reasons |
 | `Summary` | Statistics for each application, see below |
 
 ROIs that were left out are missing in the results; the others keep their number.
 The values are explained in [Calculation](calculation.md).
+
+## CSV file
+
+Every measurement has its own file. It contains all ROIs, also those left out:
+**filter by `excluded` before calculating means.** Everything in the Excel file
+leaves them out.
+
+| Column | Content |
+|---|---|
+| `measurement` | Name of the measurement table |
+| `animal`, `slice`, `sex`, `group`, `experiment_type` | As entered |
+| `application`, `application_order` | Name and number of the application |
+| `treatment` | As entered for the application |
+| `start_row`, `end_row` | Rows of the application, as Excel shows them |
+| `roi` | Number of the ROI |
+| `f0`, `peak`, `peak_row` | Base, peak and its row |
+| `amplitude_percent`, `auc_percent_s` | `norm Amp` and `AUC` |
+| `response` | `FALSE` if there is no response, so the amplitude is 0 |
+| `corrected_by_hand` | `TRUE` if the peak was chosen by hand |
+| `response_limit_percent` | Limit for no response |
+| `excluded`, `exclusion_reason` | Whether and why the ROI was left out |
+
+The file is UTF-8 with commas, decimal points and all digits. Missing values are
+`NA`: statements left empty, the peak row without a response, the area without
+times, and all results of a left out ROI that cannot be evaluated.
+
+```r
+files <- list.files(pattern = "_long\\.csv$")
+data <- do.call(rbind, lapply(files, read.csv))
+included <- subset(data, !excluded)
+```
+
+An existing CSV file is only replaced if it comes from this program and belongs
+to the exported results.
 
 ## Statistics
 
@@ -28,15 +71,32 @@ its own slice, and the statistics over the animals stay empty.
 
 ## Several measurements in one file
 
-*Add to results file* puts a further measurement below the others in a file
-exported before.
+*Add to results file* puts a further measurement below the others in an Excel
+file exported before. Its CSV file gets the name of both, e.g.
+`name_measurement_long.csv`; those of the other measurements do not change.
 
 - Its applications must have the same names and order.
 - A measurement that is already in the file is refused.
 - Your own notes and formats in the file stay.
 - The summary is calculated again from all measurements in the file.
 - Animal and slice can also be filled in later in the sheet `Applications`; the
-  summary uses them with the next measurement added.
+  summary uses them with the next measurement added. CSV files do not change with
+  the Excel file.
+
+### Files of earlier versions
+
+Measurements can be added to files of version 0.2, too. What the file contains
+about its earlier measurements is not changed:
+
+- Each measurement keeps the version it was evaluated with. Versions up to 0.2.1
+  did not write one, so an empty *App version* means one of them.
+- Sex, group, experiment type, treatments and reasons are missing for them, and
+  they have no CSV file. To get both, load the measurement again, evaluate it and
+  export it under a new name.
+- Only the sheet `Summary` is calculated again, as before.
+
+Files without the column `AUC`, as before version 0.2, are refused and stay as
+they are.
 
 ## Graph as image
 

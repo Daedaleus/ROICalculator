@@ -98,6 +98,9 @@ error.no_signal:
 error.other_columns:
   de: "Die Datei passt nicht: Sie muss mit diesem Programm exportiert sein und dieselben Applikationen mit denselben Namen haben."
   en: "The file does not fit: it has to be exported by this program and have the same applications with the same names."
+error.other_table:
+  de: "„%{file}“ gehört zu etwas anderem und wird nicht überschrieben. Bitte die Datei umbenennen oder einen anderen Namen wählen."
+  en: "“%{file}” belongs to something else and is not overwritten. Please rename that file or choose another name."
 error.overwrites_input:
   de: "Die Ergebnisse dürfen die geladene Datei nicht überschreiben."
   en: "The results must not overwrite the loaded file."
@@ -119,6 +122,24 @@ error.write_file:
 error.zero_baseline:
   de: "Die Base ist 0, damit lässt sich keine Amplitude berechnen."
   en: "The base is 0, no amplitude can be calculated."
+exclusion.activity_outside:
+  de: "Aktivität außerhalb der Applikation"
+  en: "Activity outside the application"
+exclusion.ambiguous_peak:
+  de: "Peak nicht eindeutig"
+  en: "Ambiguous peak"
+exclusion.no_clear_response:
+  de: "Keine klare Reaktion"
+  en: "No clear response"
+exclusion.none:
+  de: "Kein Grund angegeben"
+  en: "No reason given"
+exclusion.other:
+  de: "Eigener Text"
+  en: "Own text"
+exclusion.title:
+  de: "Gründe für ausgelassene ROIs (%{count})"
+  en: "Reasons for excluded ROIs (%{count})"
 figure.axes:
   de: "Achsen"
   en: "Axes"
@@ -173,6 +194,12 @@ input.end:
 input.evaluate:
   de: "Auswerten"
   en: "Evaluate"
+input.experiment_type:
+  de: "Art des Experiments:"
+  en: "Experiment type:"
+input.group:
+  de: "Gruppe:"
+  en: "Group:"
 input.labels_help:
   de: "Für die Zusammenfassung im Export: Messungen mit gleichem Tier und Schnitt gehören zusammen."
   en: "For the summary in the export: measurements with the same animal and slice belong together."
@@ -197,18 +224,27 @@ input.response_limit_help:
 input.rois:
   de: "ROIs (abgewählte werden nicht ausgewertet):"
   en: "ROIs (unselected ones are not evaluated):"
+input.sex:
+  de: "Geschlecht:"
+  en: "Sex:"
 input.slice:
   de: "Schnitt:"
   en: "Slice:"
 input.start:
   de: "Startzeile:"
   en: "Start row:"
+input.statements_help:
+  de: "Optional, für den Export. Schreibe gleiche Angaben immer gleich, damit sie in der Statistik zusammengehören."
+  en: "Optional, for the export. Always spell the same statement the same way, so that it belongs together in the statistics."
+input.treatment:
+  de: "Behandlung:"
+  en: "Treatment:"
 results.append:
   de: "An Ergebnisdatei anhängen"
   en: "Add to results file"
 results.append_help:
-  de: "Ergänzt eine früher exportierte Datei mit denselben Applikationen um diese Messung."
-  en: "Adds this measurement to a file exported before with the same applications."
+  de: "Ergänzt eine früher exportierte Datei mit denselben Applikationen um diese Messung und speichert daneben ihre CSV-Datei."
+  en: "Adds this measurement to a file exported before with the same applications and saves its CSV file beside it."
 results.application:
   de: "%{application} (Zeilen %{start}–%{end}): mittlere Amplitude %{amplitude} %"
   en: "%{application} (rows %{start}–%{end}): mean amplitude %{amplitude} %"
@@ -218,6 +254,9 @@ results.corrected:
 results.export:
   de: "Exportieren"
   en: "Export"
+results.export_help:
+  de: "Speichert eine Excel-Datei und daneben eine CSV-Datei (_long.csv) für die Statistik, z. B. in R."
+  en: "Saves an Excel file and beside it a CSV file (_long.csv) for statistics, e.g. in R."
 results.exported:
   de: "Gespeichert: %{file}"
   en: "Saved: %{file}"

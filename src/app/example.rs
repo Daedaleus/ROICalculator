@@ -2,7 +2,7 @@
 
 use super::state::{Focus, State};
 use super::worker::Message;
-use crate::evaluation::{FIRST_ROW, Measurement, Roi, RoiNumber, TimeAxis};
+use crate::evaluation::{ExclusionReason, FIRST_ROW, Measurement, Roi, RoiNumber, TimeAxis};
 
 const ROWS: usize = 400;
 const ROIS: usize = 12;
@@ -23,8 +23,10 @@ pub fn state() -> State {
     if let Some(labels) = state.labels_mut() {
         labels.animal = "M1".to_owned();
         labels.slice = "2".to_owned();
+        labels.group = "Control".to_owned();
     }
     state.toggle_roi(RoiNumber(1));
+    state.set_reason(RoiNumber(1), Some(ExclusionReason::AmbiguousPeak));
     state.focus(Focus::Roi(RoiNumber(9)));
     state.evaluate();
     state

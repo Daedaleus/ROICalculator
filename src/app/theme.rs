@@ -2,11 +2,14 @@
 
 use eframe::egui::{Color32, Ui};
 
-pub const WINDOW_SIZE: [f32; 2] = [900.0, 820.0];
+pub const WINDOW_SIZE: [f32; 2] = [900.0, 880.0];
 pub const MIN_WINDOW_SIZE: [f32; 2] = [560.0, 400.0];
 pub const SECTION_SPACING: f32 = 4.0;
 pub const NAME_INPUT_WIDTH: f32 = 180.0;
 pub const LABEL_INPUT_WIDTH: f32 = 110.0;
+pub const REASON_WIDTH: f32 = 220.0;
+/// Longer lists of excluded ROIs scroll.
+pub const REASONS_HEIGHT: f32 = 120.0;
 pub const ROW_INPUT_WIDTH: f32 = 70.0;
 pub const CHART_HEIGHT: f32 = 230.0;
 pub const ROI_LINE_WIDTH: f32 = 1.0;

@@ -109,9 +109,9 @@ fn failed_export_keeps_the_report() {
     assert!(state.report().is_some());
 
     state.begin_job();
-    state.apply(Message::Exported(Ok("results.xlsx".into())));
+    state.apply(Message::Exported(Ok(vec!["results.xlsx".into()])));
     assert!(state.failure().is_none());
-    assert!(state.exported().is_some());
+    assert!(!state.exported().is_empty());
 }
 
 #[test]
@@ -244,8 +244,56 @@ fn evaluations_survive_the_storage() {
     let peak = Some(Correction::Peak(100));
     state.correct(ApplicationNumber(1), peak);
     state.correct(ApplicationNumber(2), Some(Correction::NoResponse));
+    state.inputs_mut()[0].treatment = "none".into();
+    let own = ExclusionReason::Other("moved".into());
+    state.set_reason(RoiNumber(1), Some(own));
     let mut storage = MemoryStorage::default();
     eframe::set_value(&mut storage, "evaluations", state.saved());
     let stored: Option<SavedEvaluations> = eframe::get_value(&storage, "evaluations");
     assert_eq!(stored.as_ref(), Some(state.saved()));
+}
+
+/// As version 0.2 stored it.
+#[test]
+fn evaluations_of_earlier_versions_are_read() {
+    let stored = "(version:1,entries:[((13021042959621914974),(applications:[(name:\"A\",\
+        start:\"42\",end:\"50\")],excluded:[(2)],corrections:[((1),(3),Peak(47))],\
+        labels:(animal:\"M1\",slice:\"2\")))])";
+    let mut storage = MemoryStorage::default();
+    storage.0.insert("evaluations".into(), stored.into());
+    let saved: SavedEvaluations = eframe::get_value(&storage, "evaluations").unwrap();
+    let mut state = State::new(saved, 6.0);
+    load(&mut state, measurement());
+    let loaded = state.loaded().unwrap();
+    assert!(loaded.restored);
+    assert_eq!(loaded.excluded, [RoiNumber(2)].into());
+    assert_eq!(loaded.details.labels.animal, "M1");
+    assert!(loaded.details.labels.group.is_empty() && loaded.details.reasons.is_empty());
+    assert_eq!(state.inputs()[0].name, "A");
+    // Unchanged entries stay as they were, also for an earlier version.
+    let mut storage = MemoryStorage::default();
+    eframe::set_value(&mut storage, "evaluations", state.saved());
+    assert_eq!(storage.0["evaluations"], stored);
+}
+
+#[test]
+fn reasons_follow_the_choice_of_the_rois() {
+    let mut state = example::state();
+    let reasons = |state: &State| state.loaded().unwrap().details.reasons.len();
+    let first = RoiNumber(1);
+    assert_eq!(reasons(&state), 1);
+    state.set_reason(first, None);
+    assert_eq!(reasons(&state), 0);
+    assert!(state.report().is_some(), "results do not depend on it");
+
+    let reason = Some(ExclusionReason::NoClearResponse);
+    state.set_reason(first, reason.clone());
+    state.include_all(false);
+    assert_eq!(reasons(&state), 1);
+    state.toggle_roi(first);
+    assert_eq!(reasons(&state), 0, "evaluated again");
+    state.toggle_roi(first);
+    state.set_reason(first, reason);
+    state.include_all(true);
+    assert_eq!(reasons(&state), 0);
 }

@@ -1,5 +1,5 @@
 use super::*;
-use crate::evaluation::{ApplicationNumber, Correction, Measurement};
+use crate::evaluation::{ApplicationNumber, Correction, ExclusionReason, Measurement};
 use crate::testutil::{measurement, roi, times};
 
 fn evaluation(name: &str) -> SavedEvaluation {
@@ -12,12 +12,14 @@ fn evaluation(name: &str) -> SavedEvaluation {
     SavedEvaluation {
         applications: vec![ApplicationInput {
             name: name.into(),
+            treatment: String::new(),
             start: "42".into(),
             end: "50".into(),
         }],
         excluded: [RoiNumber(2)].into(),
         corrections,
         labels: Labels::default(),
+        exclusion_reasons: ExclusionReasons::new(),
     }
 }
 
@@ -47,12 +49,25 @@ fn stored_format() {
 }
 
 #[test]
-fn animal_and_slice_are_kept() {
+fn statements_are_kept() {
     let labelled = SavedEvaluation {
         labels: Labels {
             animal: "M1".into(),
             slice: "2".into(),
+            sex: "f".into(),
+            group: "EAE".into(),
+            experiment_type: "time control".into(),
         },
+        applications: vec![ApplicationInput {
+            treatment: "none".into(),
+            ..ApplicationInput::default()
+        }],
+        excluded: [RoiNumber(1), RoiNumber(2)].into(),
+        exclusion_reasons: [
+            (RoiNumber(1), ExclusionReason::AmbiguousPeak),
+            (RoiNumber(2), ExclusionReason::Other("moved".into())),
+        ]
+        .into(),
         ..SavedEvaluation::default()
     };
     let mut saved = SavedEvaluations::default();

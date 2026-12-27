@@ -30,8 +30,8 @@ point inwards: `app` > `workbook` > `evaluation`.
 
 | Module | Purpose |
 |---|---|
-| `evaluation/` | Domain logic without files or interface: `rows` (range of an application), `roi` (baseline, peak, amplitude), `area` (area of a peak, like OriginPro), `measurement` (all ROIs and times of a table), `correction` (peaks corrected by hand), `report` (all ROIs and applications), `statistics` (mean, SD, SEM), `labels` (animal and slice), `trace` (mean signal, normalized) |
-| `workbook/` | Excel: `read` (measurement table), `biff2` (Excel 2 files, which calamine cannot read), `write` (results as new file), `append` (results added to a file), `layout` (cells of both), `summary` (statistics over cells, slices and animals) |
+| `evaluation/` | Domain logic without files or interface: `rows` (range of an application), `roi` (baseline, peak, amplitude), `area` (area of a peak, like OriginPro), `measurement` (all ROIs and times of a table), `correction` (peaks corrected by hand), `report` (all ROIs and applications), `statistics` (mean, SD, SEM), `labels` (animal, slice, group and more), `exclusion` (reasons for left out ROIs), `trace` (mean signal, normalized) |
+| `workbook/` | Exported files and Excel: `read` (measurement table), `biff2` (Excel 2 files, which calamine cannot read), `write` (results as new file), `append` (results added to a file), `csv` (long format for statistics), `files` (saves both together), `layout` (cells of both), `summary` (statistics over cells, slices and animals) |
 | `figure/` | Image of the mean signal or one ROI: `svg` draws it, `scale_bar` finds its place, PNG is rendered from the same drawing |
 | `present` | Display texts for results and errors |
 | `settings`, `saved`, `i18n` | Stored settings and evaluations (both versioned), languages and `tr!` |
@@ -55,7 +55,9 @@ folders. Before every commit `mise run check`; `mise run coverage` requires
 - Saved evaluations are found by `Measurement::fingerprint`: changing it loses
   the stored inputs of all users.
 - Users leave ROIs out on purpose. The others keep their number, and the export
-  names the excluded ones.
+  names the excluded ones. Only the CSV contains their results, marked.
+- Users read the CSV with scripts and add to Excel files of earlier versions: do
+  not change columns or move cells.
 - A cell without a number stays as `None`. Never drop it: all following values
   would move to a wrong frame.
 - `Range::rows` of calamine starts at the first used cell; use absolute

@@ -32,7 +32,8 @@ application of a substance.
   ROI and correct it by hand
 - **Statistics** over cells, slices and animals: mean, SD, SEM and share of
   responding cells
-- **Excel export**, with several measurements in one results file
+- **Excel export**, with several measurements in one results file, and a **CSV
+  file for statistics** in R
 - **Graphs as PNG or SVG:** mean ± SEM or a single ROI, with axes or a scale bar
 - **Remembers your inputs** for every measurement
 - **Works offline**, in English and German
@@ -65,9 +66,10 @@ To build it yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Quick start
 
 1. **Load file:** choose your [Excel table](#input-table).
-2. **Choose the ROIs:** untick those that should not be evaluated.
+2. **Choose the ROIs:** untick those that should not be evaluated, and state why.
+   Animal, slice, group, sex and experiment type are optional.
 3. **Set the applications:** enter start and end row as Excel shows them, or use
-   *Place in chart* and drag from start to end.
+   *Place in chart* and drag from start to end. Name and treatment are optional.
 4. **Check the peaks:** *Highlight* a ROI. If the wrong peak is used, click the
    right one on its line or choose *No response*.
 5. **Evaluate**, then **Export** the results or save a graph as image.
@@ -91,15 +93,16 @@ area under the curve and the time axis.
 | Page | Content |
 |---|---|
 | [Calculation](docs/calculation.md) | Formulas, rules for peaks, baseline and *No response* |
-| [Results and graphs](docs/results.md) | Sheets of the exported file, statistics, adding measurements, images |
+| [Results and graphs](docs/results.md) | Exported Excel and CSV files, statistics, adding measurements, images |
 | [Contributing](CONTRIBUTING.md) | Building, tests, commit format, releases |
 
 ## Privacy
 
 Everything stays on your computer; the program makes no network requests. It
 stores settings, window position and the inputs of earlier evaluations (names,
-rows, left out ROIs, corrections, animal and slice), but no measured values. The
-loaded table is never overwritten.
+treatments, rows, corrections, left out ROIs with reasons, animal, slice, sex,
+group and experiment type), but no measured values. The loaded table is never
+overwritten.
 
 ## Contributing
 

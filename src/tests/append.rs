@@ -11,7 +11,7 @@ const SECOND: &str = "folder/experiment 2.xls";
 fn collection() -> (tempfile::TempDir, PathBuf) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("results.xlsx");
-    write_report(&report(), &Labels::default(), Path::new(FIRST), &path).unwrap();
+    write_report(&report(), &Details::default(), Path::new(FIRST), &path).unwrap();
     (directory, path)
 }
 
@@ -28,7 +28,7 @@ fn measurements_are_below_each_other() {
     let before = sheet_rows(&path, "Results");
     append_report(
         &corrected_report(),
-        &Labels::default(),
+        &Details::default(),
         Path::new(SECOND),
         &path,
     )
@@ -52,7 +52,7 @@ fn measurements_are_below_each_other() {
     assert_eq!(formulas[4], "AVERAGE('Results'!E5:E6)");
 
     let files = std::fs::read_dir(directory.path()).unwrap().count();
-    assert_eq!(files, 1, "no temporary file is left");
+    assert_eq!(files, 3, "no temporary file is left");
 }
 
 #[test]
@@ -60,7 +60,7 @@ fn looks_like_an_exported_file() {
     let (_directory, path) = collection();
     append_report(
         &corrected_report(),
-        &Labels::default(),
+        &Details::default(),
         Path::new(SECOND),
         &path,
     )
@@ -90,7 +90,7 @@ fn additions_of_the_user_stay() {
         results.cell_mut("N30").set_value_string("note");
         workbook.remove_sheet_by_name("Applications").unwrap();
     });
-    append_report(&report(), &Labels::default(), Path::new(SECOND), &path).unwrap();
+    append_report(&report(), &Details::default(), Path::new(SECOND), &path).unwrap();
     let results = sheet_rows(&path, "Mia's results");
     assert_eq!(results[6][0], "checked");
     assert_eq!(results[7][0], "experiment 2");
@@ -103,7 +103,7 @@ fn additions_of_the_user_stay() {
 fn a_measurement_is_added_only_once() {
     let (_directory, path) = collection();
     let content = std::fs::read(&path).unwrap();
-    let error = append_report(&report(), &Labels::default(), Path::new(FIRST), &path).unwrap_err();
+    let error = append_report(&report(), &Details::default(), Path::new(FIRST), &path).unwrap_err();
     assert!(matches!(error, WriteError::AlreadyContained { .. }));
     assert_eq!(std::fs::read(&path).unwrap(), content);
 }
@@ -113,7 +113,7 @@ fn applications_have_to_be_the_same() {
     let rejected = |report: &Report| {
         let (_directory, path) = collection();
         let error =
-            append_report(report, &Labels::default(), Path::new(SECOND), &path).unwrap_err();
+            append_report(report, &Details::default(), Path::new(SECOND), &path).unwrap_err();
         matches!(error, WriteError::OtherColumns)
     };
     let mut renamed = report();
@@ -126,18 +126,19 @@ fn applications_have_to_be_the_same() {
     let mut same = report();
     same.applications[0].application.name = " substance a ".into();
     let (_directory, path) = collection();
-    append_report(&same, &Labels::default(), Path::new(SECOND), &path).unwrap();
+    append_report(&same, &Details::default(), Path::new(SECOND), &path).unwrap();
 }
 
 #[test]
 fn other_files_are_refused() {
     let (directory, path) = collection();
-    let error = append_report(&report(), &Labels::default(), &path, &path).unwrap_err();
+    let error = append_report(&report(), &Details::default(), &path, &path).unwrap_err();
     assert!(matches!(error, WriteError::OverwritesInput));
 
     let text = directory.path().join("text.xlsx");
     std::fs::write(&text, "no Excel file").unwrap();
-    let error = append_report(&report(), &Labels::default(), Path::new(SECOND), &text).unwrap_err();
+    let error =
+        append_report(&report(), &Details::default(), Path::new(SECOND), &text).unwrap_err();
     assert!(matches!(error, WriteError::Extend(_)));
     assert_eq!(std::fs::read(&text).unwrap(), b"no Excel file");
 }
@@ -145,9 +146,13 @@ fn other_files_are_refused() {
 #[test]
 fn summary_covers_all_measurements() {
     let (_directory, path) = collection();
-    let labels = |animal: &str| Labels {
-        animal: animal.into(),
-        slice: "1".into(),
+    let details = |animal: &str| Details {
+        labels: Labels {
+            animal: animal.into(),
+            slice: "1".into(),
+            ..Labels::default()
+        },
+        ..Details::default()
     };
     // The first animal is filled in later, in Excel.
     edit(&path, |workbook| {
@@ -156,7 +161,13 @@ fn summary_covers_all_measurements() {
         let summary = workbook.sheet_by_name_mut("Summary").unwrap();
         summary.cell_mut("M2").set_value_string("note");
     });
-    append_report(&corrected_report(), &labels("M2"), Path::new(SECOND), &path).unwrap();
+    append_report(
+        &corrected_report(),
+        &details("M2"),
+        Path::new(SECOND),
+        &path,
+    )
+    .unwrap();
 
     let summary = sheet_rows(&path, "Summary");
     // Cells: 100, 300 and 100, 0; animals: 200 and 50.
@@ -176,6 +187,48 @@ fn summary_is_added_to_files_without_one() {
     edit(&path, |workbook| {
         workbook.remove_sheet_by_name("Summary").unwrap();
     });
-    append_report(&report(), &Labels::default(), Path::new(SECOND), &path).unwrap();
+    append_report(&report(), &Details::default(), Path::new(SECOND), &path).unwrap();
     assert_eq!(sheet_rows(&path, "Summary")[1][2], "4");
+}
+
+/// Every measurement keeps the version it was evaluated with; files of
+/// versions that wrote none get none for their measurements.
+#[test]
+fn earlier_versions_stay_in_the_file() {
+    const SHEET: &str = "Applications";
+    const VERSION_CELL: &str = "N1";
+    let versions = |path: &Path| -> Vec<String> {
+        let rows = sheet_rows(path, SHEET).into_iter();
+        let measurements = rows.filter(|row| row[0] == layout::MEASUREMENT_HEADER);
+        measurements.map(|row| row[13].clone()).collect()
+    };
+    let current = env!("CARGO_PKG_VERSION");
+    let (_directory, path) = collection();
+    assert_eq!(versions(&path), [current]);
+    edit(&path, |workbook| {
+        let sheet = workbook.sheet_by_name_mut(SHEET).unwrap();
+        sheet.cell_mut(VERSION_CELL).set_value_string("0.1.9");
+    });
+    append_report(&report(), &Details::default(), Path::new(SECOND), &path).unwrap();
+    assert_eq!(versions(&path), ["0.1.9", current]);
+
+    // As version 0.2 saved it: seven columns, nothing beside the slice.
+    let (_directory, path) = collection();
+    edit(&path, |workbook| {
+        let sheet = workbook.sheet_by_name_mut(SHEET).unwrap();
+        for column in 7..=14 {
+            sheet.remove_cell((column, 1));
+        }
+        sheet.remove_cell((8, 2));
+    });
+    let results = sheet_rows(&path, "Results");
+    let before = sheet_rows(&path, SHEET);
+    append_report(&report(), &Details::default(), Path::new(SECOND), &path).unwrap();
+    assert_eq!(versions(&path), ["", current]);
+    assert_eq!(sheet_rows(&path, "Results")[..results.len()], results);
+    let after = sheet_rows(&path, SHEET);
+    for (before, after) in before.iter().zip(&after) {
+        assert_eq!(before[..], after[..before.len()]);
+        assert!(after[before.len()..].iter().all(String::is_empty));
+    }
 }

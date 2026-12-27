@@ -5,8 +5,9 @@
 //!   amplitude and area side by side – the layout in which users collect the
 //!   results of several measurements below each other; peaks corrected by hand
 //!   are coloured
-//! - applications: per measurement the rows used, means, limit for no
-//!   response, ROIs left out and corrections by hand
+//! - applications: per measurement what the user stated about it, the version
+//!   of the program, the rows used, means, limit for no response, ROIs left out
+//!   and corrections by hand
 //!
 //! Amplitudes are Excel formulas, so that every number can be traced. Names of
 //! sheets and columns are part of the file format and therefore do not depend
@@ -16,7 +17,7 @@ use std::ops::RangeInclusive;
 
 use rust_xlsxwriter::utility::row_col_to_cell;
 
-use crate::evaluation::{Correction, Labels, Report};
+use crate::evaluation::{Correction, Details, Report};
 
 pub const RESULTS_SHEET: &str = "Results";
 pub const APPLICATIONS_SHEET: &str = "Applications";
@@ -36,7 +37,7 @@ pub const AUC_OFFSET: u16 = 3;
 pub const ROI_COLUMN: u16 = 1;
 const FIRST_APPLICATION_COLUMN: u16 = 2;
 
-pub const APPLICATIONS_HEADER: [&str; 7] = [
+pub const APPLICATIONS_HEADER: [&str; 8] = [
     "Application",
     "Start",
     "End",
@@ -44,12 +45,17 @@ pub const APPLICATIONS_HEADER: [&str; 7] = [
     "Peak Rows",
     "Mean norm Amp",
     "Mean AUC",
+    "Treatment",
 ];
 /// Columns of animal and slice, beside the name of the measurement.
 pub const ANIMAL_COLUMN: u16 = 3;
 pub const SLICE_COLUMN: u16 = 5;
+/// Heading of the first of the other statements about a measurement.
+const STATEMENTS_COLUMN: u16 = 6;
+pub const VERSION_LABEL: &str = "App version";
 pub const RESPONSE_LIMIT_LABEL: &str = "No response below (% of Base)";
 const EXCLUDED_LABEL: &str = "Excluded ROIs";
+pub const REASONS_HEADER: [&str; 2] = ["Reason for exclusion", "ROI"];
 pub const CORRECTIONS_HEADER: [&str; 3] = ["Corrected by hand", "ROI", "Peak Row"];
 pub const NO_RESPONSE: &str = "no response";
 
@@ -164,11 +170,12 @@ pub fn result_rows(report: &Report, measurement: &str, first_row: u32) -> Vec<Ce
 pub fn application_rows(
     report: &Report,
     measurement: &str,
-    labels: &Labels,
+    details: &Details,
     first_row: u32,
     results_sheet: &str,
     first_result_row: u32,
 ) -> Vec<Cell> {
+    let labels = &details.labels;
     let mut cells = vec![
         text(first_row, 0, MEASUREMENT_HEADER, Look::Heading),
         text(first_row, 1, measurement, Look::Plain),
@@ -178,6 +185,16 @@ pub fn application_rows(
         text(first_row, SLICE_COLUMN - 1, "Slice", Look::Heading),
         text(first_row, SLICE_COLUMN, &labels.slice, Look::Plain),
     ];
+    let statements = [
+        ("Sex", labels.sex.as_str()),
+        ("Group", &labels.group),
+        ("Experiment type", &labels.experiment_type),
+        (VERSION_LABEL, env!("CARGO_PKG_VERSION")),
+    ];
+    for (column, (label, value)) in (STATEMENTS_COLUMN..).step_by(2).zip(statements) {
+        cells.push(text(first_row, column, label, Look::Heading));
+        cells.push(text(first_row, column + 1, value, Look::Plain));
+    }
     let headings = |row: u32, headings: &[&str]| -> Vec<Cell> {
         let headings = (0..).zip(headings);
         headings
@@ -212,6 +229,10 @@ pub fn application_rows(
             let auc = average(base_column + AUC_OFFSET, auc);
             cells.push(cell(row, 6, auc, Look::Value));
         }
+        let treatment = result.application.treatment.trim();
+        if !treatment.is_empty() {
+            cells.push(text(row, 7, treatment, Look::Plain));
+        }
     }
 
     // Below the table, each after an empty row.
@@ -236,6 +257,21 @@ pub fn application_rows(
             Some(Correction::Peak(peak_row)) => number(row, 2, peak_row as f64, Look::Plain),
             _ => text(row, 2, NO_RESPONSE, Look::Plain),
         });
+    }
+    // Last, so that everything else stays where earlier versions had it.
+    let reasons = report.excluded.iter().filter_map(|roi| {
+        let reason = details.reasons.get(roi)?.title()?;
+        Some((*roi, reason))
+    });
+    let reasons: Vec<_> = reasons.collect();
+    if !reasons.is_empty() {
+        row += 2;
+        cells.extend(headings(row, &REASONS_HEADER));
+    }
+    for (roi, reason) in reasons {
+        row += 1;
+        cells.push(text(row, 0, reason, Look::Plain));
+        cells.push(number(row, 1, roi.0 as f64, Look::Plain));
     }
     cells
 }

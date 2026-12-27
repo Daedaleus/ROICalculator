@@ -1,9 +1,12 @@
 //! Excel files: `read` loads the measurement table (`biff2`: very old files),
 //! `write` saves the results, `append` adds them to earlier ones; both use the
-//! cells of `layout` and `summary`.
+//! cells of `layout` and `summary`. Every export also gets a text file for
+//! statistics (`csv`); `files` saves both together.
 
 mod append;
 mod biff2;
+mod csv;
+mod files;
 mod layout;
 mod read;
 mod summary;

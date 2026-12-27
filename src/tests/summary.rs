@@ -8,6 +8,7 @@ fn block(name: &str, animal: &str, slice: &str, first_row: u32, amplitudes: &[f6
         labels: Labels {
             animal: animal.into(),
             slice: slice.into(),
+            ..Labels::default()
         },
         first_row,
         last_row: first_row + amplitudes.len() as u32 - 1,

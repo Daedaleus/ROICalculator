@@ -1,27 +1,30 @@
 //! Adds a report to an existing file with results. Everything else in the file
 //! stays as it is, also own notes and formats of the user.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use umya_spreadsheet::{Workbook, Worksheet, reader, writer};
 
+use super::files::{self, Export};
 use super::layout::{self, Cell, Content, Look};
 use super::summary::{Block, SUMMARY_SHEET, Values, summary_cells};
 use super::write::{WriteError, is_same_file, measurement_name};
-use crate::evaluation::{Labels, Report};
+use crate::evaluation::{Details, Labels, Report};
 
 /// Width of the names of applications in a new summary.
 const SUMMARY_WIDTH: f64 = 22.0;
 
 /// Adds the report below the results in `path`, a file saved by
-/// [`super::write_report`] with the same applications. `input` is the file with
-/// the measured values.
+/// [`super::write_report`] with the same applications, also by an earlier
+/// version: what it wrote about its measurements stays as it is. The added one
+/// gets its own text file; returns both paths. `input` is the file with the
+/// measured values.
 pub fn append_report(
     report: &Report,
-    labels: &Labels,
+    details: &Details,
     input: &Path,
     path: &Path,
-) -> Result<(), WriteError> {
+) -> Result<Vec<PathBuf>, WriteError> {
     if is_same_file(input, path) {
         return Err(WriteError::OverwritesInput);
     }
@@ -59,7 +62,7 @@ pub fn append_report(
     let rows = layout::application_rows(
         report,
         &measurement,
-        labels,
+        details,
         first_row,
         &results_name,
         first_result_row,
@@ -67,7 +70,9 @@ pub fn append_report(
     write_cells(applications, &rows);
 
     update_summary(&mut workbook, report, index)?;
-    save(&workbook, path)
+    let mut content = Vec::new();
+    writer::xlsx::write_writer(&workbook, &mut content)?;
+    files::save(content, path, report, details, input, Export::Added)
 }
 
 /// Calculates the summary again from all measurements in the file. Cells of the
@@ -153,24 +158,8 @@ fn labels(applications: &Worksheet, measurement: &str) -> Labels {
     row.map_or_else(Labels::default, |row| Labels {
         animal: value(applications, row, layout::ANIMAL_COLUMN),
         slice: value(applications, row, layout::SLICE_COLUMN),
+        ..Labels::default()
     })
-}
-
-/// Replaces the file only after the new one is complete: it may contain the
-/// results of many measurements.
-fn save(workbook: &Workbook, path: &Path) -> Result<(), WriteError> {
-    let mut content = Vec::new();
-    writer::xlsx::write_writer(workbook, &mut content)?;
-    let mut name = path.file_name().unwrap_or_default().to_owned();
-    name.push(".new");
-    let temporary = path.with_file_name(name);
-    let saved =
-        std::fs::write(&temporary, content).and_then(|()| std::fs::rename(&temporary, path));
-    if saved.is_err() {
-        // The first error counts; the file may not even exist.
-        let _ = std::fs::remove_file(&temporary);
-    }
-    Ok(saved?)
 }
 
 /// The headings have to be the same, otherwise values would end up below the

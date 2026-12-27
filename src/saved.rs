@@ -6,17 +6,20 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::evaluation::{Corrections, Fingerprint, Labels, RoiNumber};
+use crate::evaluation::{Corrections, ExclusionReasons, Fingerprint, Labels, RoiNumber};
 
 /// Increase when the stored format changes, and migrate older versions.
 const VERSION: u32 = 1;
 /// The oldest ones are dropped, so that the storage stays small.
 const MAX_ENTRIES: usize = 500;
 
-/// Name, start and end of an application as typed.
+/// Name, treatment, start and end of an application as typed.
 #[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ApplicationInput {
     pub name: String,
+    /// Missing in evaluations of earlier versions.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub treatment: String,
     pub start: String,
     pub end: String,
 }
@@ -30,6 +33,9 @@ pub struct SavedEvaluation {
     /// Missing in evaluations of earlier versions.
     #[serde(default, skip_serializing_if = "Labels::is_empty")]
     pub labels: Labels,
+    /// Missing in evaluations of earlier versions.
+    #[serde(default, skip_serializing_if = "ExclusionReasons::is_empty")]
+    pub exclusion_reasons: ExclusionReasons,
 }
 
 impl SavedEvaluation {

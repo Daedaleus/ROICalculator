@@ -53,6 +53,10 @@ impl RoiResult {
             None => Some(0.0),
         }
     }
+
+    pub fn responds(&self) -> bool {
+        self.amplitude > 0.0
+    }
 }
 
 /// Values of a region of interest, one per table row. Cells without a number

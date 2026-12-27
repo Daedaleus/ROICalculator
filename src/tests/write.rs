@@ -1,5 +1,6 @@
 use super::layout::*;
 use super::*;
+use crate::evaluation::{ExclusionReason, Labels, RoiNumber};
 use crate::testutil::{corrected_report, report, sheet_formulas as formulas, sheet_rows as rows};
 
 fn written(report: &Report) -> (tempfile::TempDir, std::path::PathBuf) {
@@ -7,7 +8,7 @@ fn written(report: &Report) -> (tempfile::TempDir, std::path::PathBuf) {
     let path = directory.path().join("results.xlsx");
     write_report(
         report,
-        &Labels::default(),
+        &Details::default(),
         Path::new("folder/experiment 1.xls"),
         &path,
     )
@@ -87,10 +88,10 @@ fn applications_sheet_shows_rows_and_excluded_rois() {
     let (_directory, path) = written(&report());
     let applications = rows(&path, "Applications");
     assert_eq!(applications[0][..2], ["Measurement", "experiment 1"]);
-    assert_eq!(applications[1], APPLICATIONS_HEADER);
+    assert_eq!(applications[1][..8], APPLICATIONS_HEADER);
     assert_eq!(
-        applications[2],
-        ["Substance A", "42", "50", "2-41", "42-50", "200", "400"]
+        applications[2][..8],
+        ["Substance A", "42", "50", "2-41", "42-50", "200", "400", ""]
     );
     assert_eq!(applications[5][..2], [RESPONSE_LIMIT_LABEL, "0"]);
     assert_eq!(applications[7][..2], ["Excluded ROIs", "2"]);
@@ -132,11 +133,15 @@ fn corrections_are_listed_below_the_applications() {
 fn summary_shows_the_spread() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("results.xlsx");
-    let labels = Labels {
-        animal: "M1".into(),
-        slice: "2".into(),
+    let details = Details {
+        labels: Labels {
+            animal: "M1".into(),
+            slice: "2".into(),
+            ..Labels::default()
+        },
+        ..Details::default()
     };
-    write_report(&report(), &labels, Path::new("experiment 1.xls"), &path).unwrap();
+    write_report(&report(), &details, Path::new("experiment 1.xls"), &path).unwrap();
     let applications = rows(&path, "Applications");
     assert_eq!(applications[0][2..6], ["Animal", "M1", "Slice", "2"]);
     let summary = rows(&path, "Summary");
@@ -152,7 +157,7 @@ fn never_overwrites_the_input_file() {
     std::fs::write(&input, "measured values").unwrap();
     let same = directory.path().join(".").join("table.xlsx");
     assert!(matches!(
-        write_report(&report(), &Labels::default(), &input, &same),
+        write_report(&report(), &Details::default(), &input, &same),
         Err(WriteError::OverwritesInput)
     ));
     assert_eq!(std::fs::read_to_string(&input).unwrap(), "measured values");
@@ -165,10 +170,52 @@ fn reports_when_the_file_cannot_be_written() {
     assert!(matches!(
         write_report(
             &report(),
-            &Labels::default(),
+            &Details::default(),
             Path::new("input.xlsx"),
             &path
         ),
         Err(WriteError::Io(_))
     ));
+}
+
+#[test]
+fn statements_of_the_user_are_in_the_applications_sheet() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("results.xlsx");
+    let mut report = corrected_report();
+    report.applications[1].application.treatment = "MRS2211".into();
+    let reason = ExclusionReason::ActivityOutside;
+    let details = Details {
+        labels: Labels {
+            sex: "f".into(),
+            group: "EAE".into(),
+            experiment_type: "antagonist".into(),
+            ..Labels::default()
+        },
+        reasons: [(RoiNumber(2), reason)].into(),
+    };
+    write_report(&report, &details, Path::new("experiment 1.xls"), &path).unwrap();
+    let applications = rows(&path, "Applications");
+    let expected = [
+        "Sex",
+        "f",
+        "Group",
+        "EAE",
+        "Experiment type",
+        "antagonist",
+        VERSION_LABEL,
+        env!("CARGO_PKG_VERSION"),
+    ];
+    assert_eq!(applications[0][6..], expected);
+    assert_eq!(
+        (&*applications[2][7], &*applications[3][7]),
+        ("", "MRS2211")
+    );
+    assert_eq!(applications[7][..2], ["Excluded ROIs", "2"]);
+    assert_eq!(applications[9][..3], CORRECTIONS_HEADER);
+    assert_eq!(applications[13][..2], REASONS_HEADER);
+    assert_eq!(
+        applications[14][..2],
+        ["activity outside the application", "2"]
+    );
 }

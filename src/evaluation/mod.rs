@@ -8,13 +8,15 @@
 //! - `report`: ROIs evaluated for all applications
 //! - `statistics`: mean and spread
 //! - `trace`: mean signal over the whole recording
-//! - `labels`: animal and slice of a measurement
+//! - `labels`: animal, slice, group and more about a measurement
+//! - `exclusion`: why a ROI was left out
 //!
 //! Positions are row numbers as Excel shows them, because that is how users
 //! read start and end from their table.
 
 mod area;
 mod correction;
+mod exclusion;
 mod labels;
 mod measurement;
 mod report;
@@ -25,7 +27,8 @@ mod trace;
 
 pub use area::PeakArea;
 pub use correction::{Correction, Corrections};
-pub use labels::Labels;
+pub use exclusion::{ExclusionReason, ExclusionReasons};
+pub use labels::{Details, Labels};
 pub use measurement::{Fingerprint, Measurement, TimeAxis};
 pub use report::{
     Application, ApplicationNumber, ApplicationReport, EvaluationError, Report, evaluate,

@@ -6,8 +6,9 @@ use std::path::PathBuf;
 use super::chart::Chart;
 use super::worker::Message;
 use crate::evaluation::{
-    Application, ApplicationNumber, Correction, Corrections, EvaluationError, Labels, Measurement,
-    Report, Roi, RoiNumber, RoiResult, RowRange, RowRangeError, evaluate,
+    Application, ApplicationNumber, Correction, Corrections, Details, EvaluationError,
+    ExclusionReason, Labels, Measurement, Report, Roi, RoiNumber, RoiResult, RowRange,
+    RowRangeError, evaluate,
 };
 use crate::figure::FigureError;
 use crate::saved::{ApplicationInput, SavedEvaluation, SavedEvaluations};
@@ -24,6 +25,7 @@ fn application(
     Ok(Application {
         number,
         name: input.name.clone(),
+        treatment: input.treatment.clone(),
         rows: RowRange::parse(&input.start, &input.end)?,
     })
 }
@@ -71,7 +73,7 @@ pub struct Loaded {
     pub measurement: Measurement,
     pub excluded: BTreeSet<RoiNumber>,
     pub corrections: Corrections,
-    pub labels: Labels,
+    pub details: Details,
     /// The inputs come from an earlier evaluation.
     pub restored: bool,
     /// ROI that stands out in the chart; may be an excluded one.
@@ -90,7 +92,10 @@ impl Loaded {
             measurement,
             excluded: saved.excluded,
             corrections: saved.corrections,
-            labels: saved.labels,
+            details: Details {
+                labels: saved.labels,
+                reasons: saved.exclusion_reasons,
+            },
             restored,
             focused: None,
             chart,
@@ -127,7 +132,8 @@ pub struct State {
     loaded: Option<Loaded>,
     inputs: Vec<ApplicationInput>,
     report: Option<Report>,
-    exported: Option<PathBuf>,
+    /// Files of the last export.
+    exported: Vec<PathBuf>,
     failure: Option<Failure>,
     busy: bool,
     saved: SavedEvaluations,
@@ -153,7 +159,7 @@ impl State {
             loaded: None,
             inputs: vec![ApplicationInput::default()],
             report: None,
-            exported: None,
+            exported: Vec::new(),
             failure: None,
             busy: false,
             saved,
@@ -167,7 +173,9 @@ impl State {
     }
 
     pub fn labels_mut(&mut self) -> Option<&mut Labels> {
-        self.loaded.as_mut().map(|loaded| &mut loaded.labels)
+        self.loaded
+            .as_mut()
+            .map(|loaded| &mut loaded.details.labels)
     }
 
     pub fn inputs(&self) -> &[ApplicationInput] {
@@ -182,8 +190,8 @@ impl State {
         self.report.as_ref()
     }
 
-    pub fn exported(&self) -> Option<&PathBuf> {
-        self.exported.as_ref()
+    pub fn exported(&self) -> &[PathBuf] {
+        &self.exported
     }
 
     pub fn failure(&self) -> Option<&Failure> {
@@ -218,7 +226,8 @@ impl State {
                 applications: self.inputs.clone(),
                 excluded: loaded.excluded.clone(),
                 corrections: loaded.corrections.clone(),
-                labels: loaded.labels.clone(),
+                labels: loaded.details.labels.clone(),
+                exclusion_reasons: loaded.details.reasons.clone(),
             };
             self.saved
                 .store(loaded.measurement.fingerprint(), evaluation);
@@ -231,7 +240,7 @@ impl State {
         self.placing = None;
         if let Some(loaded) = &mut self.loaded {
             loaded.corrections = Corrections::default();
-            loaded.labels = Labels::default();
+            loaded.details = Details::default();
             loaded.restored = false;
         }
         self.include_all(true);
@@ -249,7 +258,9 @@ impl State {
     /// Leaves a ROI out or takes it in again.
     pub fn toggle_roi(&mut self, roi: RoiNumber) {
         if let Some(loaded) = &mut self.loaded {
-            if !loaded.excluded.remove(&roi) {
+            if loaded.excluded.remove(&roi) {
+                loaded.details.reasons.remove(&roi);
+            } else {
                 loaded.excluded.insert(roi);
             }
             loaded.chart = Chart::new(&loaded.measurement, &loaded.excluded);
@@ -260,6 +271,9 @@ impl State {
     /// Takes all ROIs in or leaves all out.
     pub fn include_all(&mut self, included: bool) {
         if let Some(loaded) = &mut self.loaded {
+            if included {
+                loaded.details.reasons.clear();
+            }
             loaded.excluded = if included {
                 BTreeSet::new()
             } else {
@@ -268,6 +282,17 @@ impl State {
             loaded.chart = Chart::new(&loaded.measurement, &loaded.excluded);
         }
         self.discard_results();
+    }
+
+    /// States why a ROI was left out. Results stay: they do not depend on it.
+    pub fn set_reason(&mut self, roi: RoiNumber, reason: Option<ExclusionReason>) {
+        if let Some(loaded) = &mut self.loaded {
+            let reasons = &mut loaded.details.reasons;
+            match reason {
+                Some(reason) => reasons.insert(roi, reason),
+                None => reasons.remove(&roi),
+            };
+        }
     }
 
     /// Corrects the peak of the focused ROI; `None` returns to the automatic
@@ -336,7 +361,7 @@ impl State {
     /// Results no longer match changed inputs.
     pub fn discard_results(&mut self) {
         self.report = None;
-        self.exported = None;
+        self.exported.clear();
         self.failure = None;
     }
 
@@ -383,14 +408,14 @@ impl State {
 
     pub fn begin_job(&mut self) {
         self.busy = true;
-        self.exported = None;
+        self.exported.clear();
         self.failure = None;
     }
 
     pub fn fail(&mut self, failure: Failure) {
         log::error!("{failure:?}");
         self.busy = false;
-        self.exported = None;
+        self.exported.clear();
         self.failure = Some(failure);
     }
 
@@ -410,7 +435,7 @@ impl State {
                 }
                 self.loaded = Some(Loaded::new(file, measurement, saved));
             }
-            Message::Exported(Ok(file)) => self.exported = Some(file),
+            Message::Exported(Ok(files)) => self.exported = files,
             Message::Loaded(Err(failure)) | Message::Exported(Err(failure)) => self.fail(failure),
         }
     }
