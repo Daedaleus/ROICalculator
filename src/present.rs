@@ -99,7 +99,17 @@ pub fn roi_result(application: &Application, result: &RoiResult) -> String {
                 baseline = result.baseline : {:.1},
                 amplitude = result.amplitude : {:.1}
             );
-            with_area(text, result.auc)
+            match result.area.zip(result.auc()) {
+                Some((area, auc)) => tr!(
+                    "results.with_auc_rows",
+                    result = text,
+                    auc = auc : {:.0},
+                    area = area.area : {:.0},
+                    start = area.start.row,
+                    end = area.end.row
+                ),
+                None => text,
+            }
         }
         None => tr!(
             "results.no_response",
@@ -113,13 +123,6 @@ pub fn roi_result(application: &Application, result: &RoiResult) -> String {
     }
 }
 
-fn with_area(text: String, area: Option<f64>) -> String {
-    match area {
-        Some(area) => tr!("results.with_auc", result = text, auc = area : {:.0}),
-        None => text,
-    }
-}
-
 pub fn application_result(report: &ApplicationReport) -> String {
     let text = tr!(
         "results.application",
@@ -128,7 +131,10 @@ pub fn application_result(report: &ApplicationReport) -> String {
         end = report.application.rows.end(),
         amplitude = report.mean_amplitude : {:.1}
     );
-    with_area(text, report.mean_auc)
+    match report.mean_auc {
+        Some(auc) => tr!("results.with_auc", result = text, auc = auc : {:.0}),
+        None => text,
+    }
 }
 
 #[cfg(test)]

@@ -28,7 +28,7 @@ point inwards: `app` > `workbook` > `evaluation`.
 
 | Module | Purpose |
 |---|---|
-| `evaluation/` | Domain logic without files or interface: `rows` (range of an application), `roi` (baseline, peak, amplitude, area), `measurement` (all ROIs and times of a table), `correction` (peaks corrected by hand), `report` (all ROIs and applications) |
+| `evaluation/` | Domain logic without files or interface: `rows` (range of an application), `roi` (baseline, peak, amplitude), `area` (area of a peak, like OriginPro), `measurement` (all ROIs and times of a table), `correction` (peaks corrected by hand), `report` (all ROIs and applications) |
 | `workbook/` | Excel: `read` (measurement table), `biff2` (Excel 2 files, which calamine cannot read), `write` (results) |
 | `present` | Display texts for results and errors |
 | `settings`, `saved`, `i18n` | Stored settings and evaluations (both versioned), languages and `tr!` |

@@ -120,7 +120,7 @@ fn areas_stay_empty_without_times() {
     for application in &mut report.applications {
         application.mean_auc = None;
         for result in &mut application.results {
-            result.auc = None;
+            result.area = None;
         }
     }
     let (_directory, path) = written(&report);

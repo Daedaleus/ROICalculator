@@ -20,20 +20,23 @@ fn zero_baseline_is_an_error() {
 }
 
 #[test]
-fn area_is_the_rise_over_time_from_start_to_end() {
-    // Rows are 2 s apart: a triangle of 50 % over 4 s and one of -20 %.
-    let data = values(100, &[(59, 10.0), (65, 15.0), (68, 8.0), (71, 99.0)]);
-    let result = evaluate(&roi(1, &data), 60, 70).unwrap();
-    assert_eq!(result.auc, Some(100.0 - 40.0));
+fn area_belongs_to_the_used_peak() {
+    // Rows are 2 s apart: triangles of 200 % and 150 % over 4 s, only one of
+    // them counts.
+    let roi = roi(1, &values(100, &[(62, 30.0), (68, 25.0)]));
+    let automatic = evaluate(&roi, 60, 70).unwrap();
+    assert_eq!(automatic.auc(), Some(400.0));
+    let correction = Some(Correction::Peak(68));
+    let corrected = roi.evaluate_corrected(rows(60, 70), &times(100), correction);
+    assert_eq!(corrected.unwrap().auc(), Some(300.0));
 }
 
 #[test]
-fn area_needs_two_points_with_times() {
+fn area_needs_times() {
     let data = roi(1, &values(100, &[]));
-    assert_eq!(evaluate(&data, 60, 61).unwrap().auc, Some(0.0));
-    assert_eq!(evaluate(&data, 60, 60).unwrap().auc, None);
+    assert_eq!(evaluate(&data, 60, 61).unwrap().auc(), Some(0.0));
     let without_times = data.evaluate(rows(60, 70), &TimeAxis::default());
-    assert_eq!(without_times.unwrap().auc, None);
+    assert_eq!(without_times.unwrap().auc(), None);
 }
 
 #[test]
@@ -105,7 +108,7 @@ fn corrections_replace_the_highest_value() {
 
     let none = corrected(Correction::NoResponse);
     assert_eq!((none.peak, none.peak_row), (none.baseline, None));
-    assert_eq!((none.amplitude, none.auc), (0.0, Some(0.0)));
+    assert_eq!((none.amplitude, none.auc()), (0.0, Some(0.0)));
 }
 
 #[test]

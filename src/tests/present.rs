@@ -11,7 +11,7 @@ fn report_texts() {
     );
     assert_eq!(
         application_result(&report.applications[0]),
-        "Substance A (Zeilen 42–50): mittlere Amplitude 200.0 %, AUC 400 % · s"
+        "Substance A (Zeilen 42–50): mittlere Amplitude 200.0 %, mittlere AUC 400 % · s"
     );
     assert!(application_result(&report.applications[1]).starts_with("Applikation 2 (Zeilen"));
 }
@@ -24,9 +24,9 @@ fn roi_result_names_the_row_of_the_peak() {
     let text = "Substance A: Peak 20.0 in Zeile 47, Base 10.0, Amplitude 100.0 %";
     assert_eq!(
         roi_result(&application.application, &result),
-        format!("{text}, AUC 200 % · s")
+        format!("{text}, AUC 200 % · s (Fläche 20, Zeilen 45–49)")
     );
-    result.auc = None;
+    result.area = None;
     assert_eq!(roi_result(&application.application, &result), text);
 
     result.peak_row = None;
