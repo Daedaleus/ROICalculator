@@ -21,7 +21,8 @@
 ## No response
 
 A ROI has no response if the mean of 3 neighbouring rows never rises above a
-limit, 6 % of the base unless changed; 0 % turns this off. You can also choose
+limit, 5 % of the base unless changed (6 % up to version 0.3.0); 0 % turns this
+off. You can also choose
 *No response* yourself. The peak then equals the base; amplitude and AUC are 0.
 
 ## Peaks corrected by hand

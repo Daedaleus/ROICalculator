@@ -8,7 +8,7 @@ fn stored_format() {
         ..Settings::default()
     };
     let text = concat!(
-        r#"{"version":1,"language":{"Fixed":"en"},"response_limit":6.0,"#,
+        r#"{"version":2,"language":{"Fixed":"en"},"response_limit":5.0,"#,
         r#""figure":{"axes":true,"scale_bar":false,"#,
         r#""scale":{"minutes":5.0,"percent":20.0}}}"#
     );
@@ -20,7 +20,20 @@ fn stored_format() {
 fn settings_without_a_limit_get_the_default() {
     let text = r#"{"version":1,"language":"System"}"#;
     let settings = serde_json::from_str::<Settings>(text).unwrap();
-    assert_eq!(settings, Settings::default());
+    assert_eq!(settings.migrated(), Settings::default());
+}
+
+#[test]
+fn only_the_former_default_limit_is_replaced() {
+    let limit = |version: u32, stored: f64| {
+        let text =
+            format!(r#"{{"version":{version},"language":"System","response_limit":{stored:?}}}"#);
+        let settings: Settings = serde_json::from_str(&text).unwrap();
+        settings.migrated().response_limit
+    };
+    assert_eq!(limit(1, 6.0), 5.0);
+    assert_eq!(limit(1, 8.0), 8.0, "chosen by the user");
+    assert_eq!(limit(2, 6.0), 6.0, "chosen again after the change");
 }
 
 #[test]

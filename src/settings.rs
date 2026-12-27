@@ -6,10 +6,12 @@ use crate::figure::{ScaleBar, Style};
 use crate::i18n::Language;
 
 /// Increase when the stored format changes, and migrate older versions.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 
 /// Percent of the baseline; below, users see no peak.
-const DEFAULT_RESPONSE_LIMIT: f64 = 6.0;
+const DEFAULT_RESPONSE_LIMIT: f64 = 5.0;
+/// Default until version 1 of the settings, which stored it even if unchanged.
+const FORMER_RESPONSE_LIMIT: f64 = 6.0;
 
 /// Fields added later need a default, so that older settings stay readable.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -21,6 +23,17 @@ pub struct Settings {
     pub response_limit: f64,
     #[serde(default)]
     pub figure: FigureSettings,
+}
+
+impl Settings {
+    /// Brings settings of earlier versions up to date; call it after reading.
+    pub fn migrated(mut self) -> Self {
+        if self.version < 2 && self.response_limit == FORMER_RESPONSE_LIMIT {
+            self.response_limit = DEFAULT_RESPONSE_LIMIT;
+        }
+        self.version = self.version.max(VERSION);
+        self
+    }
 }
 
 /// Look of saved images.

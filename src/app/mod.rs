@@ -115,8 +115,9 @@ impl RoiCalculator {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let settings: Settings = cc
             .storage
-            .and_then(|storage| eframe::get_value(storage, SETTINGS_KEY))
-            .unwrap_or_default();
+            .and_then(|storage| eframe::get_value::<Settings>(storage, SETTINGS_KEY))
+            .unwrap_or_default()
+            .migrated();
         let saved: SavedEvaluations = cc
             .storage
             .and_then(|storage| eframe::get_value(storage, EVALUATIONS_KEY))
