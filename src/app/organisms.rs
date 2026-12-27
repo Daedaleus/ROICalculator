@@ -1,10 +1,10 @@
 //! Sections of the page. They report what the user wants as [`Action`].
 
-use eframe::egui::{Button, Slider, Ui};
+use eframe::egui::{Button, Grid, Slider, Ui};
 
 use super::state::{MAX_APPLICATIONS, State};
 use super::{atoms, molecules};
-use crate::evaluation::ApplicationNumber;
+use crate::evaluation::{ApplicationNumber, RoiNumber};
 use crate::i18n::Language;
 use crate::{present, tr};
 
@@ -14,6 +14,7 @@ pub enum Action {
     SetLanguage(Language),
     LoadFile,
     Reset,
+    ToggleRoi(RoiNumber),
     Evaluate,
     Export,
 }
@@ -30,11 +31,11 @@ pub fn header(ui: &mut Ui, language: Language) -> Option<Action> {
     choice.map(Action::SetLanguage)
 }
 
-/// File and frame ranges of the applications.
+/// File, ROIs and applications.
 pub fn form(ui: &mut Ui, state: &mut State) -> Option<Action> {
     let mut action = None;
-    match state.file() {
-        Some(file) => ui.label(file.display().to_string()),
+    match state.loaded() {
+        Some(loaded) => ui.label(loaded.file.display().to_string()),
         None => ui.label(tr!("file.none")),
     };
     ui.horizontal(|ui| {
@@ -45,25 +46,34 @@ pub fn form(ui: &mut Ui, state: &mut State) -> Option<Action> {
             action = Some(Action::Reset);
         }
     });
+    if let Some(loaded) = state.loaded() {
+        atoms::section_separator(ui);
+        if let Some(roi) = molecules::roi_choice(ui, loaded) {
+            action = Some(Action::ToggleRoi(roi));
+        }
+        loaded.chart.show(ui, state.valid_rows());
+        ui.small(tr!("chart.help"));
+    }
+    atoms::section_separator(ui);
 
     let mut count = state.inputs().len();
     let slider = Slider::new(&mut count, 1..=MAX_APPLICATIONS).text(tr!("input.application_count"));
     if ui.add(slider).changed() {
         state.set_application_count(count);
     }
-    atoms::section_separator(ui);
-
     let mut changed = false;
-    for (index, input) in state.inputs_mut().iter_mut().enumerate() {
-        changed |= molecules::frame_range(ui, ApplicationNumber(index + 1), input);
-    }
+    Grid::new("applications").show(ui, |ui| {
+        for (input, number) in state.inputs_mut().iter_mut().zip(1..) {
+            changed |= molecules::application(ui, ApplicationNumber(number), input);
+        }
+    });
     if changed {
         state.discard_results();
     }
     atoms::section_separator(ui);
 
     let evaluate = Button::new(tr!("input.evaluate"));
-    if ui.add_enabled(state.file().is_some(), evaluate).clicked() {
+    if ui.add_enabled(state.loaded().is_some(), evaluate).clicked() {
         action = Some(Action::Evaluate);
     }
     action

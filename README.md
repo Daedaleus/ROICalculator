@@ -5,21 +5,25 @@
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 
 Evaluates **regions of interest (ROIs)** from an Excel table of an experiment:
-for every application it calculates baseline, peak and amplitude of each ROI
-and exports the results as an Excel file.
+it shows the signal over time, calculates base, peak and amplitude of each ROI
+for every application and exports the results as an Excel file.
 
 The interface is available in **English and German** (follows the operating
 system, changeable in the window).
 
-![Two applications evaluated for twelve ROIs](docs/screenshot.png)
+![Signal over time and results of two applications](docs/screenshot.png)
 
 ## Usage
 
 1. *Load file*: choose the Excel table (`.xls` or `.xlsx`, also the very old
    Excel 2 format).
-2. Set the number of applications and enter start and end frame of each.
-3. *Evaluate* shows the mean amplitude per application.
-4. *Export* saves all results.
+2. Untick ROIs that should not be evaluated. They are missing in chart, mean
+   and results; the others keep their number.
+3. Set the number of applications and enter name (optional), start and end row
+   of each. Rows are counted as Excel shows them. The chart marks the rows used
+   for base and peak.
+4. *Evaluate* shows the mean amplitude per application.
+5. *Export* saves all results.
 
 ### Input table
 
@@ -30,28 +34,33 @@ The sheet `Input` is read, or the first sheet if there is none with this name.
 | Column A | Labels (not evaluated) |
 | Column B | Time (not evaluated) |
 | Column C and following | One ROI per column |
-| Rows 1–4 | Not evaluated |
-| Row 5 and following | One frame per row, counted from 0 |
+| Row 1 | Headings (not evaluated) |
+| Row 2 and following | One measured value per row |
 
 ### Calculation
 
 | Value | Meaning |
 |---|---|
-| Base | Mean of the 40 frames before the start frame |
-| Peak | Highest value from start + 3 up to, but not including, end + 3 |
-| Normalized Base | 100 |
-| Normalized Peak | Peak / Base × 100 |
-| Amplitude | Normalized Peak − Normalized Base |
-| Mean Amplitude | Mean of the amplitudes of all ROIs for one application |
+| Base | Mean of the 40 rows before the start row |
+| Peak | Highest value from start to end row, both included |
+| norm Amp | 100 × (Peak − Base) / Base |
+| Mean norm Amp | Mean of the amplitudes of all evaluated ROIs for one application |
 
-The calculation is the same as in the Python predecessor
-[RoiCalc](https://github.com/Daedaleus/RoiCalc). A missing value in the
-baseline is reported as an error; missing values in the peak range are skipped.
+The start must be at least row 42, so that there are 40 rows before it. A
+missing value in the base is reported as an error; missing values in the peak
+range are skipped.
+
+Version 0.1.0 and the Python predecessor
+[RoiCalc](https://github.com/Daedaleus/RoiCalc) counted start and end from row 5
+and searched the peak three rows later. With row numbers as input their base is
+5 rows and their peak 8 rows too late.
 
 ### Exported file
 
-The sheet `Results` has one row per ROI and application, the sheet
-`Applications` the mean amplitude per application.
+The sheet `Results` has one row per ROI and for each application the columns
+`Base`, `Peak` and `norm Amp` side by side. Amplitudes are Excel formulas. The
+sheet `Applications` lists the rows used, the mean amplitude and the ROIs that
+were left out.
 
 ## Installation
 

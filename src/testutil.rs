@@ -4,36 +4,60 @@ use std::path::Path;
 
 use rust_xlsxwriter::Workbook;
 
-use crate::evaluation::{BASELINE_FRAMES, FrameRange, Report, Roi, evaluate};
+use crate::evaluation::{
+    Application, ApplicationNumber, FIRST_ROW, Measurement, Report, Roi, RoiNumber, RowRange,
+    evaluate,
+};
 
-/// First Excel row with values (counted from 0).
-const FIRST_VALUE_ROW: u32 = 4;
-
-pub fn frames(start: usize, end: usize) -> FrameRange {
-    FrameRange::new(start, end).unwrap()
+pub fn rows(start: usize, end: usize) -> RowRange {
+    RowRange::new(start, end).unwrap()
 }
 
-/// `count` values of 10, with the given exceptions (index, value).
-pub fn values(count: usize, exceptions: &[(usize, f64)]) -> Vec<f64> {
-    let mut values = vec![10.0; count];
-    for (index, value) in exceptions {
-        values[*index] = *value;
+pub fn application(number: usize, name: &str, rows: RowRange) -> Application {
+    Application {
+        number: ApplicationNumber(number),
+        name: name.to_owned(),
+        rows,
+    }
+}
+
+/// Values of 10 for the table rows up to `last_row`, with the given exceptions
+/// (row, value).
+pub fn values(last_row: usize, exceptions: &[(usize, f64)]) -> Vec<f64> {
+    let mut values = vec![10.0; last_row + 1 - FIRST_ROW];
+    for (row, value) in exceptions {
+        values[row - FIRST_ROW] = *value;
     }
     values
 }
 
-pub fn roi(values: &[f64]) -> Roi {
-    Roi::new(values.iter().copied().map(Some).collect())
+pub fn roi(number: usize, values: &[f64]) -> Roi {
+    Roi::new(
+        RoiNumber(number),
+        values.iter().copied().map(Some).collect(),
+    )
 }
 
-/// Two ROIs with peaks of 20 and 40, two applications.
+/// Three ROIs with peaks of 20, 30 and 40.
+pub fn measurement() -> Measurement {
+    let roi = |number, peak| roi(number, &values(100, &[(47, peak)]));
+    Measurement {
+        rois: vec![roi(1, 20.0), roi(2, 30.0), roi(3, 40.0)],
+    }
+}
+
+/// [`measurement`] without ROI 2; only the first of two applications has a
+/// name and a reaction.
 pub fn report() -> Report {
-    let first = roi(&values(100, &[(BASELINE_FRAMES + 5, 20.0)]));
-    let second = roi(&values(100, &[(BASELINE_FRAMES + 5, 40.0)]));
-    evaluate(&[first, second], &[frames(40, 50), frames(60, 70)]).unwrap()
+    let applications = [
+        application(1, "Substance A", rows(42, 50)),
+        application(2, "", rows(90, 95)),
+    ];
+    evaluate(&measurement(), &[RoiNumber(2)].into(), &applications).unwrap()
 }
 
-/// Writes a measurement table: header, time, unused column, one column per ROI.
+/// Writes a measurement table: headings, then labels, time and one column per
+/// ROI.
 pub fn write_table(path: &Path, sheet_name: &str, rois: &[Vec<f64>]) {
     let mut workbook = Workbook::new();
     // A sheet before the others, to see that the name matters.
@@ -41,12 +65,11 @@ pub fn write_table(path: &Path, sheet_name: &str, rois: &[Vec<f64>]) {
         workbook.add_worksheet().set_name("Notes").unwrap();
     }
     let sheet = workbook.add_worksheet().set_name(sheet_name).unwrap();
-    sheet.write(0, 0, "Time").unwrap();
     for (column, values) in (2..).zip(rois) {
-        // Numbers above the first value row must not be read as values.
-        sheet.write(FIRST_VALUE_ROW - 1, column, 999.0).unwrap();
-        for (row, value) in (FIRST_VALUE_ROW..).zip(values) {
-            sheet.write(row, 0, f64::from(row)).unwrap();
+        // A number as heading must not be read as value.
+        sheet.write(0, column, 999.0).unwrap();
+        for (row, value) in (1..).zip(values) {
+            sheet.write(row, 1, f64::from(row)).unwrap();
             sheet.write(row, column, *value).unwrap();
         }
     }

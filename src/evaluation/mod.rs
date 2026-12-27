@@ -1,17 +1,21 @@
 //! Evaluation of ROIs: baseline, peak and amplitude per application.
 //!
-//! - `frames`: the frame range of an application as entered by the user
+//! - `rows`: the table rows of an application as entered by the user
 //! - `roi`: the measured values of one ROI and the result for one application
-//! - `report`: all ROIs evaluated for all applications
+//! - `measurement`: all ROIs of one table
+//! - `report`: ROIs evaluated for all applications
 //!
-//! The calculation matches the Python predecessor
-//! [RoiCalc](https://github.com/Daedaleus/RoiCalc), so that results of both
-//! programs can be compared.
+//! Positions are row numbers as Excel shows them, because that is how users
+//! read start and end from their table.
 
-mod frames;
+mod measurement;
 mod report;
 mod roi;
+mod rows;
 
-pub use frames::{FrameRange, FrameRangeError};
-pub use report::{ApplicationNumber, ApplicationReport, EvaluationError, Report, evaluate};
-pub use roi::{BASELINE_FRAMES, Roi, RoiError, RoiNumber, RoiResult};
+pub use measurement::Measurement;
+pub use report::{
+    Application, ApplicationNumber, ApplicationReport, EvaluationError, Report, evaluate,
+};
+pub use roi::{Roi, RoiError, RoiNumber, RoiResult};
+pub use rows::{BASELINE_ROWS, FIRST_ROW, RowRange, RowRangeError};

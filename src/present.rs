@@ -4,17 +4,22 @@
 //! language stays after a switch.
 
 use crate::evaluation::{
-    ApplicationNumber, ApplicationReport, BASELINE_FRAMES, EvaluationError, FrameRangeError,
-    Report, RoiError,
+    Application, ApplicationNumber, ApplicationReport, BASELINE_ROWS, EvaluationError, Report,
+    RoiError, RowRange, RowRangeError,
 };
 use crate::tr;
 use crate::workbook::{ReadError, WriteError};
 
-pub fn frame_range_error(application: ApplicationNumber, error: &FrameRangeError) -> String {
+pub fn row_range_error(application: ApplicationNumber, error: &RowRangeError) -> String {
     let reason = match error {
-        FrameRangeError::InvalidStart(_) => tr!("error.invalid_start"),
-        FrameRangeError::InvalidEnd(_) => tr!("error.invalid_end"),
-        FrameRangeError::Empty { .. } => tr!("error.empty_range"),
+        RowRangeError::InvalidStart(_) => tr!("error.invalid_start"),
+        RowRangeError::InvalidEnd(_) => tr!("error.invalid_end"),
+        RowRangeError::EndBeforeStart { .. } => tr!("error.end_before_start"),
+        RowRangeError::BaselineTooShort { .. } => tr!(
+            "error.baseline_too_short",
+            first = RowRange::MIN_START,
+            rows = BASELINE_ROWS
+        ),
     };
     tr!(
         "error.in_application",
@@ -25,7 +30,7 @@ pub fn frame_range_error(application: ApplicationNumber, error: &FrameRangeError
 
 pub fn evaluation_error(error: &EvaluationError) -> String {
     match error {
-        EvaluationError::NoRois => tr!("error.no_rois"),
+        EvaluationError::NoRois => tr!("error.no_included_rois"),
         EvaluationError::Roi {
             application,
             roi,
@@ -41,11 +46,8 @@ pub fn evaluation_error(error: &EvaluationError) -> String {
 
 fn roi_error(error: &RoiError) -> String {
     match error {
-        RoiError::BaselineTooShort { .. } => {
-            tr!("error.baseline_too_short", frames = BASELINE_FRAMES)
-        }
-        RoiError::BeyondData { available, .. } => tr!("error.beyond_data", available = available),
-        RoiError::MissingValue { .. } => tr!("error.missing_value"),
+        RoiError::BeyondData { last_row } => tr!("error.beyond_data", row = last_row),
+        RoiError::MissingValue { row } => tr!("error.missing_value", row = row),
         RoiError::ZeroBaseline => tr!("error.zero_baseline"),
     }
 }
@@ -68,16 +70,28 @@ pub fn write_error(error: &WriteError) -> String {
 }
 
 pub fn summary(report: &Report) -> String {
-    tr!("results.summary", rois = report.roi_count)
+    tr!(
+        "results.summary",
+        rois = report.rois.len(),
+        excluded = report.excluded.len()
+    )
 }
 
-pub fn application_result(application: &ApplicationReport) -> String {
+/// Name of an application, or its number if it has none.
+pub fn application_name(application: &Application) -> String {
+    match application.name.trim() {
+        "" => tr!("application.unnamed", application = application.number.0),
+        name => name.to_owned(),
+    }
+}
+
+pub fn application_result(report: &ApplicationReport) -> String {
     tr!(
         "results.application",
-        application = application.number.0,
-        start = application.frames.start(),
-        end = application.frames.end(),
-        amplitude = application.mean_amplitude : {:.2}
+        application = application_name(&report.application),
+        start = report.application.rows.start(),
+        end = report.application.rows.end(),
+        amplitude = report.mean_amplitude : {:.1}
     )
 }
 

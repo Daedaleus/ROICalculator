@@ -2,11 +2,13 @@
 //!
 //! - `theme`: design tokens (sizes, spacing, colours)
 //! - `atoms`, `molecules`, `organisms`: building blocks, small to large
+//! - `chart`: signal over time with the evaluated ranges
 //! - `state`: inputs and results shown on the page
-//! - `worker`: background thread for reading, evaluating and writing files
+//! - `worker`: background thread for reading and writing files
 //! - `screenshot`: image of the interface for the README
 
 mod atoms;
+mod chart;
 mod molecules;
 mod organisms;
 mod screenshot;
@@ -30,7 +32,8 @@ use worker::{Job, Worker};
 /// Also names the directory of the stored settings.
 const APP_ID: &str = "roicalc";
 const SETTINGS_KEY: &str = "settings";
-const DEFAULT_EXPORT_NAME: &str = "results.xlsx";
+/// Added to the name of the measurement table.
+const EXPORT_SUFFIX: &str = "-results";
 
 /// Opens the window; with `screenshot` only to save an image of it.
 pub fn run(screenshot: Option<PathBuf>) -> eframe::Result {
@@ -97,7 +100,8 @@ impl RoiCalculator {
             }
             Action::LoadFile => self.choose_input(),
             Action::Reset => self.state.reset(),
-            Action::Evaluate => self.evaluate(),
+            Action::ToggleRoi(roi) => self.state.toggle_roi(roi),
+            Action::Evaluate => self.state.evaluate(),
             Action::Export => self.export(),
         }
     }
@@ -109,34 +113,24 @@ impl RoiCalculator {
             .open_single_file()
             .show();
         match choice {
-            Ok(Some(path)) => self.state.set_file(path),
+            Ok(Some(path)) => self.submit(Job::Load(path)),
             // Cancelled: keep the current file.
             Ok(None) => {}
             Err(error) => self.state.fail(Failure::Dialog(error)),
         }
     }
 
-    fn evaluate(&mut self) {
-        let Some(path) = self.state.file().cloned() else {
-            return;
-        };
-        match self.state.frame_ranges() {
-            Ok(applications) => {
-                let job = Job::Evaluate { path, applications };
-                self.submit(job);
-            }
-            Err(failure) => self.state.fail(failure),
-        }
-    }
-
     fn export(&mut self) {
-        let (Some(input), Some(report)) = (self.state.file().cloned(), self.state.report()) else {
+        let (Some(loaded), Some(report)) = (self.state.loaded(), self.state.report()) else {
             return;
         };
+        let input = loaded.file.clone();
         let report = report.clone();
+        let name = input.file_stem().unwrap_or_default().to_string_lossy();
+        let file_name = format!("{name}{EXPORT_SUFFIX}.{}", workbook::EXPORT_EXTENSION);
         let choice = DialogBuilder::file()
             .set_title(tr!("results.export"))
-            .set_filename(DEFAULT_EXPORT_NAME)
+            .set_filename(file_name)
             .add_filter(tr!("file.excel"), [workbook::EXPORT_EXTENSION])
             .save_single_file()
             .show();

@@ -5,7 +5,7 @@ mod biff2;
 mod read;
 mod write;
 
-pub use read::{ReadError, read_rois};
+pub use read::{ReadError, read_measurement};
 pub use write::{WriteError, write_report};
 
 /// File extensions of the measurement tables.
