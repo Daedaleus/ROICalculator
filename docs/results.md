@@ -44,13 +44,17 @@ exported before.
 standard error (SEM), or the highlighted ROI as a single example, as PNG (300 dpi
 at 180 mm width) or SVG.
 
-- **Signal:** ΔF/F₀ in percent. F₀ is the base of the **first** application for
-  the whole recording.
+- **Signal:** ΔF/F₀ in percent. The image shows the whole recording as one
+  continuous line, so it has a single F₀: the base of the first application.
 - **Axes and scale bar** can be switched on and off separately.
 - **Scale bar:** shows minutes and percent of the signal. It is before the first
   application, and the graph starts earlier if it needs more space there. Its
   time comes from the time column and is left out without one.
 
-The peaks of the mean signal are lower than the mean `norm Amp`: the graph is the
-mean of all cells at one moment, and they do not reach their peak at the same
-time. In addition `norm Amp` always uses the base right before the application.
+This is only about the image. In the results `norm Amp` and `AUC` use the base of
+**each application**. If the signal drifts, later peaks in the image therefore
+differ from `norm Amp`.
+
+The peaks of the mean signal are also lower than the mean `norm Amp`: the graph
+is the mean of all cells at one moment, and they do not reach their peak at the
+same time.

@@ -4,7 +4,7 @@
 
 | Value | Meaning |
 |---|---|
-| Base | Mean of the 40 rows before the start row |
+| Base (F₀) | Mean of the 40 rows before the start row, for each application on its own |
 | Peak | Highest value from start to end row, both included |
 | norm Amp | 100 × (Peak − Base) / Base, in % |
 | AUC | 100 × area of the peak / Base, in % · s |
