@@ -28,7 +28,7 @@ fn evaluates_every_included_roi_for_every_application() {
 fn needs_an_included_roi() {
     let all = [1, 2, 3].map(RoiNumber).into();
     assert_eq!(
-        evaluate(&measurement(), &all, &Corrections::default(), &[]),
+        evaluate(&measurement(), &all, &Corrections::default(), 0.0, &[]),
         Err(EvaluationError::NoRois)
     );
 }
@@ -47,6 +47,7 @@ fn error_names_application_and_roi() {
         &measurement,
         &BTreeSet::new(),
         &Corrections::default(),
+        0.0,
         &applications,
     )
     .unwrap_err();

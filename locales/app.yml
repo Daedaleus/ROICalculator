@@ -134,6 +134,12 @@ input.place:
 input.reset:
   de: "Zurücksetzen"
   en: "Reset"
+input.response_limit:
+  de: "Keine Reaktion unter (Anteil der Base):"
+  en: "No response below (share of the base):"
+input.response_limit_help:
+  de: "Steigt das Mittel aus 3 Zeilen nirgends so weit über die Base, zählt die ROI als keine Reaktion: Amplitude und AUC sind 0. Mit 0 % ist die Regel aus."
+  en: "If the mean of 3 rows never rises this far above the base, the ROI counts as no response: amplitude and AUC are 0. With 0 % the rule is off."
 input.rois:
   de: "ROIs (abgewählte werden nicht ausgewertet):"
   en: "ROIs (unselected ones are not evaluated):"

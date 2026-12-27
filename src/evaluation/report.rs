@@ -48,6 +48,8 @@ pub struct Report {
     pub rois: Vec<RoiNumber>,
     /// ROIs of the measurement that were left out on purpose.
     pub excluded: Vec<RoiNumber>,
+    /// Rises below this many percent of the baseline count as no response.
+    pub response_limit: f64,
     pub applications: Vec<ApplicationReport>,
 }
 
@@ -69,6 +71,7 @@ pub fn evaluate(
     measurement: &Measurement,
     excluded: &BTreeSet<RoiNumber>,
     corrections: &Corrections,
+    response_limit: f64,
     applications: &[Application],
 ) -> Result<Report, EvaluationError> {
     let rois: Vec<&Roi> = measurement.included(excluded).collect();
@@ -78,10 +81,12 @@ pub fn evaluate(
     Ok(Report {
         rois: rois.iter().map(|roi| roi.number).collect(),
         excluded: excluded.iter().copied().collect(),
+        response_limit,
         applications: applications
             .iter()
             .map(|application| {
-                evaluate_application(&rois, &measurement.times, corrections, application)
+                let times = &measurement.times;
+                evaluate_application(&rois, times, corrections, response_limit, application)
             })
             .collect::<Result<_, _>>()?,
     })
@@ -91,13 +96,14 @@ fn evaluate_application(
     rois: &[&Roi],
     times: &TimeAxis,
     corrections: &Corrections,
+    response_limit: f64,
     application: &Application,
 ) -> Result<ApplicationReport, EvaluationError> {
     let results = rois
         .iter()
         .map(|roi| {
             let correction = corrections.get(application.number, roi.number);
-            roi.evaluate_corrected(application.rows, times, correction)
+            roi.evaluate_with(application.rows, times, response_limit, correction)
                 .map_err(|source| EvaluationError::Roi {
                     application: application.number,
                     roi: roi.number,

@@ -1,6 +1,6 @@
 //! Combinations of a few atoms with one task.
 
-use eframe::egui::{Button, ComboBox, Ui};
+use eframe::egui::{Button, ComboBox, DragValue, Ui};
 
 use super::state::{Focus, Loaded};
 use super::{atoms, theme};
@@ -61,6 +61,22 @@ pub fn application(
     }
 }
 
+/// Limit below which a ROI does not react; returns the new one after a change.
+pub fn response_limit(ui: &mut Ui, current: f64) -> Option<f64> {
+    let mut limit = current;
+    let value = DragValue::new(&mut limit)
+        .range(0.0..=100.0)
+        .speed(0.1)
+        .max_decimals(1)
+        .suffix(" %");
+    ui.horizontal(|ui| {
+        ui.label(tr!("input.response_limit"));
+        ui.add(value)
+            .on_hover_text(tr!("input.response_limit_help"));
+    });
+    (limit != current).then_some(limit)
+}
+
 /// Result of the focused ROI for one application with its correction; returns
 /// the new correction after a click.
 pub fn roi_result(
@@ -71,9 +87,7 @@ pub fn roi_result(
     ui.horizontal(|ui| {
         ui.label(present::roi_result(application, result));
         let no_response = Some(Correction::NoResponse);
-        if result.correction != no_response
-            && ui.small_button(tr!("correction.no_response")).clicked()
-        {
+        if result.peak_row.is_some() && ui.small_button(tr!("correction.no_response")).clicked() {
             return Some(no_response);
         }
         let automatic =

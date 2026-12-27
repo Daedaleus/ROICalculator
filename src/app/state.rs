@@ -10,6 +10,7 @@ use crate::evaluation::{
     Roi, RoiNumber, RoiResult, RowRange, RowRangeError, evaluate,
 };
 use crate::saved::{ApplicationInput, SavedEvaluation, SavedEvaluations};
+use crate::settings::Settings;
 use crate::workbook::{ReadError, WriteError};
 use crate::{present, tr};
 
@@ -124,10 +125,22 @@ pub struct State {
     saved: SavedEvaluations,
     /// Application whose rows are being set in the chart.
     placing: Option<ApplicationNumber>,
+    /// See [`Report::response_limit`]; kept in the settings.
+    response_limit: f64,
 }
 
 impl Default for State {
     fn default() -> Self {
+        Self::new(
+            SavedEvaluations::default(),
+            Settings::default().response_limit,
+        )
+    }
+}
+
+impl State {
+    /// State with the evaluations of earlier sessions.
+    pub fn new(saved: SavedEvaluations, response_limit: f64) -> Self {
         Self {
             loaded: None,
             inputs: vec![ApplicationInput::default()],
@@ -135,13 +148,12 @@ impl Default for State {
             exported: None,
             failure: None,
             busy: false,
-            saved: SavedEvaluations::default(),
+            saved,
             placing: None,
+            response_limit,
         }
     }
-}
 
-impl State {
     pub fn loaded(&self) -> Option<&Loaded> {
         self.loaded.as_ref()
     }
@@ -170,25 +182,22 @@ impl State {
         self.busy
     }
 
-    /// State with the evaluations of earlier sessions.
-    pub fn new(saved: SavedEvaluations) -> Self {
-        Self {
-            saved,
-            ..Self::default()
-        }
-    }
-
     /// Closes the table; its evaluation can be continued after loading it
     /// again.
     pub fn reset(&mut self) {
         self.remember();
-        *self = Self::new(std::mem::take(&mut self.saved));
+        *self = Self::new(std::mem::take(&mut self.saved), self.response_limit);
     }
 
     /// All evaluations including the current one.
     pub fn saved(&mut self) -> &SavedEvaluations {
         self.remember();
         &self.saved
+    }
+
+    pub fn set_response_limit(&mut self, limit: f64) {
+        self.response_limit = limit;
+        self.discard_results();
     }
 
     fn remember(&mut self) {
@@ -303,7 +312,8 @@ impl State {
                 let application = application(input, ApplicationNumber(number)).ok()?;
                 let correction = loaded.corrections.get(application.number, roi.number);
                 let times = &loaded.measurement.times;
-                let result = roi.evaluate_corrected(application.rows, times, correction);
+                let result =
+                    roi.evaluate_with(application.rows, times, self.response_limit, correction);
                 Some((application, result.ok()?))
             })
             .collect()
@@ -346,6 +356,7 @@ impl State {
                 &loaded.measurement,
                 &loaded.excluded,
                 &loaded.corrections,
+                self.response_limit,
                 &applications,
             )
             .map_err(Failure::Evaluation)

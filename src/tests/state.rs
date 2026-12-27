@@ -139,7 +139,7 @@ fn evaluation_is_restored_with_its_measurement() {
     assert!(!loaded.restored && loaded.excluded.is_empty());
     assert_eq!(state.inputs().len(), 2, "same applications as before");
     state.set_application_count(1);
-    let mut state = State::new(state.saved().clone());
+    let mut state = State::new(state.saved().clone(), 6.0);
     load(&mut state, example);
 
     let loaded = state.loaded().unwrap();
@@ -202,6 +202,20 @@ fn rows_are_set_in_the_chart_once_per_choice() {
     state.set_rows(second, RowRange::new(210, 220).unwrap());
     state.finish_placing(None);
     assert_eq!(start(&state, 1), "210", "rows of the drag stay");
+}
+
+#[test]
+fn the_limit_applies_to_results_and_survives_a_reset() {
+    let mut state = example::state();
+    let example = state.loaded().unwrap().measurement.clone();
+    state.set_response_limit(1000.0);
+    assert!(state.report().is_none(), "results are outdated");
+    state.reset();
+    load(&mut state, example);
+    state.evaluate();
+    let report = state.report().unwrap();
+    assert_eq!(report.response_limit, 1000.0);
+    assert_eq!(report.applications[0].mean_amplitude, 0.0);
 }
 
 /// Storage of eframe in memory; it writes another format than JSON.
