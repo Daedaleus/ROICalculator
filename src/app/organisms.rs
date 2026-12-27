@@ -31,6 +31,8 @@ pub enum Action {
     Export,
     /// Add the results to an earlier file.
     Append,
+    /// Save an image of the mean signal.
+    SaveFigure,
 }
 
 /// Link to the project and choice of the language.
@@ -175,8 +177,14 @@ pub fn results(ui: &mut Ui, state: &State) -> Option<Action> {
                 .button(tr!("results.append"))
                 .on_hover_text(tr!("results.append_help"))
                 .clicked();
+            let figure = ui
+                .button(tr!("results.figure"))
+                .on_hover_text(tr!("results.figure_help"))
+                .clicked();
             if append {
                 Some(Action::Append)
+            } else if figure {
+                Some(Action::SaveFigure)
             } else {
                 export.then_some(Action::Export)
             }

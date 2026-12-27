@@ -7,6 +7,7 @@
 //! - `correction`: peaks the user judges differently
 //! - `report`: ROIs evaluated for all applications
 //! - `statistics`: mean and spread
+//! - `trace`: mean signal over the whole recording
 //! - `labels`: animal and slice of a measurement
 //!
 //! Positions are row numbers as Excel shows them, because that is how users
@@ -20,6 +21,7 @@ mod report;
 mod roi;
 mod rows;
 mod statistics;
+mod trace;
 
 pub use area::PeakArea;
 pub use correction::{Correction, Corrections};
@@ -31,3 +33,4 @@ pub use report::{
 pub use roi::{Roi, RoiError, RoiNumber, RoiResult};
 pub use rows::{BASELINE_ROWS, FIRST_ROW, RowRange, RowRangeError};
 pub use statistics::Statistics;
+pub use trace::{Trace, TraceAxis, TracePoint, TraceSpan};

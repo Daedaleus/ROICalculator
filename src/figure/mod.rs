@@ -1,0 +1,78 @@
+//! Image of the mean signal for papers and talks. `svg` draws it; the PNG file
+//! is rendered from the same drawing. Texts are English in every interface
+//! language, like those of the Excel file.
+
+mod svg;
+
+use std::path::Path;
+
+use resvg::{tiny_skia, usvg};
+use thiserror::Error;
+
+use crate::evaluation::Trace;
+
+/// File extensions; the first one is the default.
+pub const PNG_EXTENSION: &str = "png";
+pub const SVG_EXTENSION: &str = "svg";
+/// 300 dots per inch at the width of the drawing (180 mm, two columns of a
+/// journal).
+const PNG_WIDTH: f32 = 2126.0;
+
+#[derive(Debug, Error)]
+pub enum FigureError {
+    #[error("the file has to end with .png or .svg")]
+    UnknownFormat,
+    #[error("could not draw the image: {0}")]
+    Draw(String),
+    #[error("could not write the file: {0}")]
+    Io(#[from] std::io::Error),
+}
+
+/// Saves the image in the format of the file extension.
+pub fn save(trace: &Trace, path: &Path) -> Result<(), FigureError> {
+    let extension = path.extension().unwrap_or_default().to_string_lossy();
+    // Build everything first, so that an error leaves an existing file as it is.
+    let content = match extension.to_lowercase().as_str() {
+        SVG_EXTENSION => svg::draw(trace).into_bytes(),
+        PNG_EXTENSION => png(&svg::draw(trace))?,
+        _ => return Err(FigureError::UnknownFormat),
+    };
+    std::fs::write(path, content)?;
+    Ok(())
+}
+
+fn png(svg: &str) -> Result<Vec<u8>, FigureError> {
+    let draw = |error: &dyn std::fmt::Display| FigureError::Draw(error.to_string());
+    let font = usvg::FontdbResolver::new(fonts);
+    let resolvers = usvg::Resolvers {
+        font: &font,
+        ..usvg::Resolvers::default()
+    };
+    let options = usvg::Options::default();
+    let tree = usvg::Tree::from_str(svg, &options, &resolvers).map_err(|error| draw(&error))?;
+    let scale = PNG_WIDTH / tree.size().width();
+    let height = (tree.size().height() * scale).round() as u32;
+    let mut image = tiny_skia::Pixmap::new(PNG_WIDTH as u32, height)
+        .ok_or_else(|| draw(&"the image has no size"))?;
+    let transform = tiny_skia::Transform::from_scale(scale, scale);
+    resvg::render(&tree, transform, &mut image.as_mut());
+    image.encode_png().map_err(|error| draw(&error))
+}
+
+/// Fonts of the system, and one that is always there.
+fn fonts() -> usvg::fontdb::Database {
+    let mut fonts = usvg::fontdb::Database::new();
+    fonts.load_font_data(epaint_default_fonts::UBUNTU_LIGHT.to_vec());
+    let family = fonts
+        .faces()
+        .find_map(|face| face.families.first().map(|(name, _)| name.clone()));
+    if let Some(family) = family {
+        fonts.set_sans_serif_family(family);
+    }
+    fonts.load_system_fonts();
+    fonts
+}
+
+#[cfg(test)]
+#[path = "../tests/figure.rs"]
+mod tests;

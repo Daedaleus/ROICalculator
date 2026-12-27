@@ -107,6 +107,17 @@ The summary is calculated again from all measurements in the file. Animal and
 slice can also be filled in later in the sheet `Applications`; the summary uses
 them with the next measurement added.
 
+### Graph as image
+
+*Save graph as image* writes the mean signal of the evaluated ROIs with its
+standard error (SEM) as PNG (300 dpi at 180 mm width) or SVG. The signal is
+ΔF/F₀ in percent; F₀ is the base of the **first** application for the whole
+recording.
+
+The peaks in the graph are lower than the mean `norm Amp`: the graph is the mean
+of all cells at one moment, and they do not reach their peak at the same time.
+In addition `norm Amp` always uses the base right before the application.
+
 ## Installation
 
 Releases (once published) are on the

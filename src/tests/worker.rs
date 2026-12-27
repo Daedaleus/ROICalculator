@@ -43,5 +43,16 @@ fn loads_and_exports_in_the_background() {
         panic!("extended file expected");
     };
     assert_eq!(saved, output);
+
+    let output = directory.path().join("graph.svg");
+    worker.submit(Job::Figure {
+        trace: Trace::new(&crate::testutil::measurement(), &report()).unwrap(),
+        output: output.clone(),
+    });
+    let Message::Exported(Ok(saved)) = worker.messages.recv_timeout(TIMEOUT).unwrap() else {
+        panic!("image expected");
+    };
+    assert_eq!(saved, output);
+    assert!(output.exists());
     assert!(!worker.is_stopped());
 }

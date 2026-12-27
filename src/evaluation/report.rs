@@ -22,6 +22,16 @@ pub struct Application {
     pub rows: RowRange,
 }
 
+impl Application {
+    /// Name in exported files, which do not depend on the interface language.
+    pub fn title(&self) -> String {
+        match self.name.trim() {
+            "" => format!("Application {}", self.number.0),
+            name => name.to_owned(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum EvaluationError {
     #[error("there is no ROI to evaluate")]

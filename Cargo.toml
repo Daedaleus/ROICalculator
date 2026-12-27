@@ -12,9 +12,11 @@ calamine = "0.41.0"
 eframe = { version = "0.38.1", features = ["persistence"] }
 egui_plot = "0.39.0"
 env_logger = "0.11.13"
+epaint_default_fonts = "0.38.1"
 image = { version = "0.25", default-features = false, features = ["png"] }
 log = "0.4.35"
 native-dialog = "0.9.7"
+resvg = { version = "0.51.0", default-features = false, features = ["text", "system-fonts"] }
 rust-i18n = "4.2.4"
 rust_xlsxwriter = "0.107.0"
 serde = { version = "1.0.230", features = ["derive"] }
