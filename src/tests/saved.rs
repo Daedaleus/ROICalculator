@@ -17,6 +17,7 @@ fn evaluation(name: &str) -> SavedEvaluation {
         }],
         excluded: [RoiNumber(2)].into(),
         corrections,
+        labels: Labels::default(),
     }
 }
 
@@ -43,6 +44,22 @@ fn stored_format() {
         serde_json::from_str::<SavedEvaluations>(text).unwrap(),
         saved
     );
+}
+
+#[test]
+fn animal_and_slice_are_kept() {
+    let labelled = SavedEvaluation {
+        labels: Labels {
+            animal: "M1".into(),
+            slice: "2".into(),
+        },
+        ..SavedEvaluation::default()
+    };
+    let mut saved = SavedEvaluations::default();
+    saved.store(fingerprint(1.0), labelled.clone());
+    let text = serde_json::to_string(&saved).unwrap();
+    let restored: SavedEvaluations = serde_json::from_str(&text).unwrap();
+    assert_eq!(restored.get(fingerprint(1.0)), Some(&labelled));
 }
 
 #[test]

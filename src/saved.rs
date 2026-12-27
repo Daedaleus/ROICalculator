@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 
-use crate::evaluation::{Corrections, Fingerprint, RoiNumber};
+use crate::evaluation::{Corrections, Fingerprint, Labels, RoiNumber};
 
 /// Increase when the stored format changes, and migrate older versions.
 const VERSION: u32 = 1;
@@ -27,6 +27,9 @@ pub struct SavedEvaluation {
     pub applications: Vec<ApplicationInput>,
     pub excluded: BTreeSet<RoiNumber>,
     pub corrections: Corrections,
+    /// Missing in evaluations of earlier versions.
+    #[serde(default, skip_serializing_if = "Labels::is_empty")]
+    pub labels: Labels,
 }
 
 impl SavedEvaluation {
@@ -35,6 +38,7 @@ impl SavedEvaluation {
         self.applications.iter().all(|input| *input == untouched)
             && self.excluded.is_empty()
             && self.corrections.is_empty()
+            && self.labels.is_empty()
     }
 }
 

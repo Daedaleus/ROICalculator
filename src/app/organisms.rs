@@ -60,6 +60,9 @@ pub fn form(ui: &mut Ui, state: &mut State, response_limit: f64) -> Option<Actio
             action = Some(Action::Reset);
         }
     });
+    if let Some(labels) = state.labels_mut() {
+        molecules::labels(ui, labels);
+    }
     if let Some(loaded) = state.loaded() {
         if loaded.restored {
             ui.horizontal(|ui| {

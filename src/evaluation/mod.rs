@@ -6,22 +6,28 @@
 //! - `area`: area of a single peak
 //! - `correction`: peaks the user judges differently
 //! - `report`: ROIs evaluated for all applications
+//! - `statistics`: mean and spread
+//! - `labels`: animal and slice of a measurement
 //!
 //! Positions are row numbers as Excel shows them, because that is how users
 //! read start and end from their table.
 
 mod area;
 mod correction;
+mod labels;
 mod measurement;
 mod report;
 mod roi;
 mod rows;
+mod statistics;
 
 pub use area::PeakArea;
 pub use correction::{Correction, Corrections};
+pub use labels::Labels;
 pub use measurement::{Fingerprint, Measurement, TimeAxis};
 pub use report::{
     Application, ApplicationNumber, ApplicationReport, EvaluationError, Report, evaluate,
 };
 pub use roi::{Roi, RoiError, RoiNumber, RoiResult};
 pub use rows::{BASELINE_ROWS, FIRST_ROW, RowRange, RowRangeError};
+pub use statistics::Statistics;

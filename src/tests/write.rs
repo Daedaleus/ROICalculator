@@ -5,7 +5,13 @@ use crate::testutil::{corrected_report, report, sheet_formulas as formulas, shee
 fn written(report: &Report) -> (tempfile::TempDir, std::path::PathBuf) {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("results.xlsx");
-    write_report(report, Path::new("folder/experiment 1.xls"), &path).unwrap();
+    write_report(
+        report,
+        &Labels::default(),
+        Path::new("folder/experiment 1.xls"),
+        &path,
+    )
+    .unwrap();
     (directory, path)
 }
 
@@ -123,13 +129,30 @@ fn corrections_are_listed_below_the_applications() {
 }
 
 #[test]
+fn summary_shows_the_spread() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("results.xlsx");
+    let labels = Labels {
+        animal: "M1".into(),
+        slice: "2".into(),
+    };
+    write_report(&report(), &labels, Path::new("experiment 1.xls"), &path).unwrap();
+    let applications = rows(&path, "Applications");
+    assert_eq!(applications[0][2..6], ["Animal", "M1", "Slice", "2"]);
+    let summary = rows(&path, "Summary");
+    assert_eq!(summary[1][..4], ["Substance A", "Cells", "2", "200"]);
+    assert_eq!(summary[4][9], "0", "nobody responds to the second one");
+    assert_eq!(summary[10][..4], ["M1", "2", "2", "200"]);
+}
+
+#[test]
 fn never_overwrites_the_input_file() {
     let directory = tempfile::tempdir().unwrap();
     let input = directory.path().join("table.xlsx");
     std::fs::write(&input, "measured values").unwrap();
     let same = directory.path().join(".").join("table.xlsx");
     assert!(matches!(
-        write_report(&report(), &input, &same),
+        write_report(&report(), &Labels::default(), &input, &same),
         Err(WriteError::OverwritesInput)
     ));
     assert_eq!(std::fs::read_to_string(&input).unwrap(), "measured values");
@@ -140,7 +163,12 @@ fn reports_when_the_file_cannot_be_written() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("missing").join("results.xlsx");
     assert!(matches!(
-        write_report(&report(), Path::new("input.xlsx"), &path),
+        write_report(
+            &report(),
+            &Labels::default(),
+            Path::new("input.xlsx"),
+            &path
+        ),
         Err(WriteError::Io(_))
     ));
 }

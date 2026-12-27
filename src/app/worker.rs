@@ -8,19 +8,21 @@ use std::thread::JoinHandle;
 use eframe::egui;
 
 use super::state::Failure;
-use crate::evaluation::{Measurement, Report};
+use crate::evaluation::{Labels, Measurement, Report};
 use crate::workbook;
 
 pub enum Job {
     Load(PathBuf),
     Export {
         report: Report,
+        labels: Labels,
         input: PathBuf,
         output: PathBuf,
     },
     /// Adds the report to an existing file with results.
     Append {
         report: Report,
+        labels: Labels,
         input: PathBuf,
         output: PathBuf,
     },
@@ -94,18 +96,20 @@ fn run(job: Job) -> Message {
         }
         Job::Export {
             report,
+            labels,
             input,
             output,
         } => {
-            let written = workbook::write_report(&report, &input, &output);
+            let written = workbook::write_report(&report, &labels, &input, &output);
             Message::Exported(written.map(|()| output).map_err(Failure::Write))
         }
         Job::Append {
             report,
+            labels,
             input,
             output,
         } => {
-            let written = workbook::append_report(&report, &input, &output);
+            let written = workbook::append_report(&report, &labels, &input, &output);
             Message::Exported(written.map(|()| output).map_err(Failure::Write))
         }
     }

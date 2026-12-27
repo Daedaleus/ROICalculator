@@ -11,7 +11,8 @@ fn report_texts() {
     );
     assert_eq!(
         application_result(&report.applications[0]),
-        "Substance A (Zeilen 42–50): mittlere Amplitude 200.0 %, mittlere AUC 400 % · s"
+        "Substance A (Zeilen 42–50): mittlere Amplitude 200.0 % ± 100.0 (SEM), \
+         mittlere AUC 400 % · s, 2 von 2 ROIs reagieren"
     );
     assert!(application_result(&report.applications[1]).starts_with("Applikation 2 (Zeilen"));
 }

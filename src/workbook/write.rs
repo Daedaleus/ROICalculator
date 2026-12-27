@@ -6,7 +6,8 @@ use rust_xlsxwriter::{Format, FormatAlign, Formula, Workbook, Worksheet, XlsxErr
 use thiserror::Error;
 
 use super::layout::{self, Cell, Content, Look};
-use crate::evaluation::Report;
+use super::summary::{Block, SUMMARY_SHEET, summary_cells};
+use crate::evaluation::{Labels, Report};
 
 #[derive(Debug, Error)]
 pub enum WriteError {
@@ -26,13 +27,18 @@ pub enum WriteError {
 
 /// Saves the report under `path`. `input` is the file with the measured
 /// values, which is never overwritten.
-pub fn write_report(report: &Report, input: &Path, path: &Path) -> Result<(), WriteError> {
+pub fn write_report(
+    report: &Report,
+    labels: &Labels,
+    input: &Path,
+    path: &Path,
+) -> Result<(), WriteError> {
     if is_same_file(input, path) {
         return Err(WriteError::OverwritesInput);
     }
     // Build the whole file first, so that an error leaves an existing file as
     // it is.
-    let content = build_workbook(report, &measurement_name(input))?;
+    let content = build_workbook(report, labels, &measurement_name(input))?;
     std::fs::write(path, content)?;
     Ok(())
 }
@@ -51,7 +57,11 @@ pub(super) fn is_same_file(a: &Path, b: &Path) -> bool {
     }
 }
 
-fn build_workbook(report: &Report, measurement: &str) -> Result<Vec<u8>, XlsxError> {
+fn build_workbook(
+    report: &Report,
+    labels: &Labels,
+    measurement: &str,
+) -> Result<Vec<u8>, XlsxError> {
     let mut workbook = Workbook::new();
     let first_row = layout::FIRST_RESULT_ROW;
 
@@ -75,9 +85,23 @@ fn build_workbook(report: &Report, measurement: &str) -> Result<Vec<u8>, XlsxErr
     let applications = workbook
         .add_worksheet()
         .set_name(layout::APPLICATIONS_SHEET)?;
-    let rows = layout::application_rows(report, measurement, 0, layout::RESULTS_SHEET, first_row);
+    let rows = layout::application_rows(
+        report,
+        measurement,
+        labels,
+        0,
+        layout::RESULTS_SHEET,
+        first_row,
+    );
     write_cells(applications, &rows)?;
     applications.autofit();
+
+    let summary = workbook.add_worksheet().set_name(SUMMARY_SHEET)?;
+    let block = Block::new(report, measurement, labels, first_row);
+    let titles = layout::application_titles(report);
+    let cells = summary_cells(&titles, &[block], layout::RESULTS_SHEET);
+    write_cells(summary, &cells)?;
+    summary.autofit();
     workbook.save_to_buffer()
 }
 

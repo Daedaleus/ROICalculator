@@ -1,11 +1,12 @@
 //! Excel files: `read` loads the measurement table (`biff2`: very old files),
 //! `write` saves the results, `append` adds them to earlier ones; both use the
-//! cells of `layout`.
+//! cells of `layout` and `summary`.
 
 mod append;
 mod biff2;
 mod layout;
 mod read;
+mod summary;
 mod write;
 
 pub use append::append_report;
