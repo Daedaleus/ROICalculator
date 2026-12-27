@@ -1,5 +1,5 @@
 //! Scale bar: a vertical line for the signal and a horizontal one for the time,
-//! put where the drawing has space for it.
+//! put before the first application.
 
 use super::svg::{FONT_SIZE, Scale, text};
 use super::{FigureError, ScaleBar};
@@ -10,6 +10,34 @@ const SPACE: f64 = 12.0;
 const TEXT_SPACE: f64 = 6.0;
 const LETTER_WIDTH: f64 = 0.6 * FONT_SIZE;
 const SECONDS: f64 = 60.0;
+
+/// Extends the time axis to the left until the scale bar fits before the first
+/// application.
+pub fn with_space(
+    bar: ScaleBar,
+    trace: &Trace,
+    mut x: Scale,
+    y: &Scale,
+) -> Result<(Layout, Scale), FigureError> {
+    const ATTEMPTS: usize = 100;
+    let mut layout = Layout::new(bar, trace, &x, y)?;
+    for _ in 0..ATTEMPTS {
+        let missing = layout.width() - (first_start(trace, &x) - x.start());
+        if missing <= 0.0 {
+            break;
+        }
+        // The rest gets narrower, so one step is not enough.
+        x = x.extended(missing + 1.0);
+        layout = Layout::new(bar, trace, &x, y)?;
+    }
+    Ok((layout, x))
+}
+
+/// Start of the first application in the drawing.
+pub fn first_start(trace: &Trace, x: &Scale) -> f64 {
+    let starts = trace.spans.iter().map(|span| x.at(span.start));
+    starts.fold(x.end(), f64::min)
+}
 
 /// Size of the scale bar in the drawing.
 pub struct Layout {
@@ -44,19 +72,23 @@ impl Layout {
         Ok(Self {
             bar_width,
             bar_height,
-            time: time_label(bar.minutes),
+            time: match trace.axis {
+                TraceAxis::Seconds => time_label(bar.minutes),
+                TraceAxis::Rows => String::new(),
+            },
             signal: format!("{} %", bar.percent),
         })
     }
 
+    /// Both texts end up below or on the left of the lines.
     fn width(&self) -> f64 {
-        // The time is centered below its line and may be wider.
+        let signal = text_width(&self.signal) + TEXT_SPACE;
         let time = 0.5 * (self.bar_width + text_width(&self.time));
-        let signal = self.bar_width + TEXT_SPACE + text_width(&self.signal);
-        self.overhang() + time.max(signal) + 2.0 * SPACE
+        let left = signal.max(time).max(self.bar_width);
+        left + self.overhang() + 2.0 * SPACE
     }
 
-    /// Part of the time on the left of its line.
+    /// Part of the time on the right of the lines.
     fn overhang(&self) -> f64 {
         (0.5 * (text_width(&self.time) - self.bar_width)).max(0.0)
     }
@@ -65,14 +97,14 @@ impl Layout {
         self.bar_height + TEXT_SPACE + FONT_SIZE + 2.0 * SPACE
     }
 
-    /// Place with enough space above the signal as far right as possible, or
-    /// the one with the most space.
-    pub fn place(&self, points: &[TracePoint], x: &Scale, y: &Scale) -> Place {
+    /// Place before the position `end` of the drawing: with enough space above
+    /// the signal as far right as possible, or the one with the most space.
+    pub fn place(&self, points: &[TracePoint], x: &Scale, y: &Scale, end: f64) -> Place {
         const STEP: f64 = 10.0;
         let width = self.width();
-        let steps = ((x.size() - width) / STEP).max(0.0) as usize;
+        let steps = ((end - x.start() - width) / STEP).max(0.0) as usize;
         let places = (0..=steps).map(|step| {
-            let left = x.end() - width - step as f64 * STEP;
+            let left = end - width - step as f64 * STEP;
             let covered = points.iter().filter(|point| {
                 let position = x.at(point.position);
                 (left..=left + width).contains(&position)
@@ -90,7 +122,7 @@ impl Layout {
         let most = || places.iter().max_by(|a, b| a.free.total_cmp(&b.free));
         // There is at least one place.
         enough.or_else(most).copied().unwrap_or(Place {
-            x: x.end() - width,
+            x: end - width,
             free: 0.0,
         })
     }
@@ -106,17 +138,17 @@ impl Layout {
         let free = place.free + self.missing(place);
         let upper = top + 0.5 * (free - self.height()) + SPACE;
         let lower = upper + self.bar_height;
-        let left = place.x + SPACE + self.overhang();
-        let right = left + self.bar_width;
+        let right = place.x + self.width() - SPACE - self.overhang();
+        let left = right - self.bar_width;
         let mut parts = vec![
             format!(
                 "<path d=\"M{right:.2} {upper:.2}V{lower:.2}H{left:.2}\" fill=\"none\" \
                  stroke=\"black\" stroke-width=\"2\"/>"
             ),
             text(
-                right + TEXT_SPACE,
+                right - TEXT_SPACE,
                 0.5 * (upper + lower) + 0.35 * FONT_SIZE,
-                "start",
+                "end",
                 &self.signal,
             ),
         ];

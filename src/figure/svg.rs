@@ -51,6 +51,12 @@ impl Scale {
         difference * self.factor().abs()
     }
 
+    /// Same place in the drawing, but `length` of it for lower values.
+    pub fn extended(&self, length: f64) -> Self {
+        let start = self.values.start() - length / self.factor().abs();
+        Self::new(start..=*self.values.end(), self.from, self.to)
+    }
+
     pub fn size(&self) -> f64 {
         (self.to - self.from).abs()
     }
@@ -70,25 +76,25 @@ pub fn draw(trace: &Trace, style: Style) -> Result<String, FigureError> {
     } else {
         (RIGHT, TOP)
     };
-    let x = x_scale(trace, left);
+    let mut x = x_scale(trace, left);
+    let mut y = Scale::new(value_range(&trace.points), PLOT_HEIGHT, 0.0);
+    let mut scale_bar = None;
+    if let Some(bar) = style.scale_bar {
+        let (layout, extended) = scale_bar::with_space(bar, trace, x, &y)?;
+        x = extended;
+        let first_start = scale_bar::first_start(trace, &x);
+        let place = layout.place(&trace.points, &x, &y, first_start);
+        scale_bar = Some((layout, place));
+    }
+
     let bars = bars(&trace.spans, &x);
     let levels = bars.iter().map(|bar| bar.level + 1).max().unwrap_or(0);
     let top = TOP + BAR_HEIGHT * levels as f64;
-    let y = Scale::new(value_range(&trace.points), top + PLOT_HEIGHT, top);
-
     // More height above the signal, if the scale bar needs it.
-    let scale_bar = match style.scale_bar {
-        Some(bar) => {
-            let layout = scale_bar::Layout::new(bar, trace, &x, &y)?;
-            let place = layout.place(&trace.points, &x, &y);
-            Some((layout, place))
-        }
-        None => None,
-    };
     let extra = scale_bar
         .as_ref()
         .map_or(0.0, |(layout, place)| layout.missing(*place));
-    let y = Scale::new(y.values, y.from + extra, y.to + extra);
+    y = Scale::new(y.values, y.from + top + extra, y.to + top + extra);
     let bottom = y.start();
     let height = bottom + below;
 
@@ -148,7 +154,10 @@ fn axes(trace: &Trace, x: &Scale, y: &Scale, top: f64, height: f64) -> Vec<Strin
     let mut parts = Vec::new();
     let mut lines = format!("M{LEFT} {top}V{bottom:.2}H{}", WIDTH - RIGHT);
     let label_row = bottom + TICK + FONT_SIZE + 2.0;
-    for (value, label) in ticks(&x.values) {
+    // Space for the scale bar is before the recording.
+    let recorded = trace.points.first().map_or(0.0, |point| point.position);
+    let times = ticks(&x.values).into_iter();
+    for (value, label) in times.filter(|(value, _)| *value >= recorded) {
         let position = x.at(value);
         // Writing to a string never fails.
         let _ = write!(lines, "M{position:.2} {bottom:.2}v{TICK}");

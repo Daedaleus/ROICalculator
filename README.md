@@ -112,8 +112,9 @@ them with the next measurement added.
 *Save graph as image* writes the mean signal of the evaluated ROIs with its
 standard error (SEM), or the highlighted ROI as a single example, as PNG
 (300 dpi at 180 mm width) or SVG. Axes and a scale bar can be switched on and
-off separately. The scale bar shows minutes and percent of the signal; it is put
-where it does not cover the curve. Its time comes from the time column of the
+off separately. The scale bar shows minutes and percent of the signal; it is
+before the first application, and the graph starts earlier if it needs more
+space there. Its time comes from the time column of the
 table and is left out without one.
 
 The signal is ΔF/F₀ in percent; F₀ is the base of the **first** application for

@@ -65,12 +65,35 @@ fn does_not_cover_the_signal() {
     let layout = layout(BAR).unwrap();
     let width = layout.width();
     // Free only on the left of row 500.
-    let place = layout.place(&points(|row| if row < 500 { 50.0 } else { 280.0 }), &x, &y);
+    let signal = points(|row| if row < 500 { 50.0 } else { 280.0 });
+    let place = layout.place(&signal, &x, &y, 800.0);
     assert_eq!(layout.missing(place), 0.0);
     assert!(place.x + width < 500.0 && place.x + width > 480.0);
     // Nowhere free: the drawing gets higher.
-    let place = layout.place(&points(|_| 280.0), &x, &y);
+    let place = layout.place(&points(|_| 280.0), &x, &y, 800.0);
     assert_eq!(layout.missing(place), layout.height() - 20.0);
+}
+
+#[test]
+fn is_before_the_first_application() {
+    let y = scales().1;
+    let mut trace = trace();
+    let fits = |trace: &Trace| {
+        let x = Scale::new(0.0..=1000.0, 0.0, 1000.0);
+        let (layout, x) = with_space(BAR, trace, x, &y).unwrap();
+        let end = first_start(trace, &x);
+        let place = layout.place(&trace.points, &x, &y, end);
+        assert!(place.x >= -1e-9 && place.x + layout.width() <= end + 1e-9);
+        // Still the right length after the extension.
+        assert!((layout.bar_width - x.length(60.0)).abs() < 1e-9);
+        x.at(0.0)
+    };
+    trace.spans[0].start = 500.0;
+    trace.spans[1].start = 700.0;
+    assert_eq!(fits(&trace), 0.0, "enough space");
+    // The order of the applications does not matter.
+    trace.spans[1].start = 20.0;
+    assert!(fits(&trace) > 40.0, "the drawing starts earlier");
 }
 
 #[test]
