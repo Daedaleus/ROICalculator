@@ -173,6 +173,7 @@ impl RoiCalculator {
                 self.preview.clear();
                 self.state.set_exporting(exporting);
             }
+            Action::SetPresets(presets) => self.settings.presets = presets,
             Action::SetLabels(labels) => self.state.set_labels(labels),
             Action::ToggleRoi(roi) => self.state.toggle_roi(roi),
             Action::IncludeAll(included) => self.state.include_all(included),

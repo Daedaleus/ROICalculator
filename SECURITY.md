@@ -15,7 +15,7 @@ instead. This is a hobby project, so please allow some time for a fix.
 
 - Reads the Excel file you choose and writes exports and images where you
   choose. *Add to results file* changes the file you choose.
-- Stores settings, window position and the inputs of earlier evaluations (names,
+- Stores settings, remembered texts, window position and the inputs of earlier evaluations (names,
   treatments, rows, corrections, left out ROIs with reasons, animal, slice, sex,
   group and experiment type) with the location of their files in its data
   directory (`%APPDATA%\roicalc` on

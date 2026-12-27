@@ -138,6 +138,7 @@ fn file_name(ui: &mut Ui, loaded: &Loaded) {
 fn review(ui: &mut Ui, state: &State, loaded: &Loaded, settings: &Settings) -> Option<Action> {
     let colors = theme::palette(ui);
     let mut action = None;
+    let mut presets = settings.presets.clone();
     Panel::top("header")
         .resizable(false)
         .show_separator_line(false)
@@ -165,7 +166,7 @@ fn review(ui: &mut Ui, state: &State, loaded: &Loaded, settings: &Settings) -> O
                 });
             });
             // On a line of their own: the name of the file may be long.
-            if let Some(labels) = molecules::labels(ui, &loaded.details.labels) {
+            if let Some(labels) = molecules::labels(ui, &loaded.details.labels, &mut presets) {
                 action = Some(Action::SetLabels(labels));
             }
         });
@@ -191,16 +192,19 @@ fn review(ui: &mut Ui, state: &State, loaded: &Loaded, settings: &Settings) -> O
                     });
                 }
                 organisms::job_status(ui, state);
-                action = organisms::roi_header(ui, state, loaded).or(action.take());
+                action = organisms::roi_header(ui, state, loaded, &mut presets).or(action.take());
                 let (low, high) = theme::CHART_HEIGHT.into_inner();
                 let chart = (height - theme::BELOW_CHART).clamp(low, high);
                 action = organisms::signal(ui, state, loaded, chart).or(action.take());
                 ui.separator();
-                action = organisms::applications(ui, state).or(action.take());
+                action = organisms::applications(ui, state, &mut presets).or(action.take());
                 action = organisms::evaluation_settings(ui, state, settings.response_limit)
                     .or(action.take());
             });
         });
+    if presets != settings.presets {
+        action = Some(Action::SetPresets(presets));
+    }
     action
 }
 

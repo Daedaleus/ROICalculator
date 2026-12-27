@@ -34,6 +34,7 @@ point inwards: `app` > `workbook` > `evaluation`.
 | `workbook/` | Exported files and Excel: `read` (measurement table), `biff2` (Excel 2 files, which calamine cannot read), `write` (results as new file), `append` (results added to a file), `csv` (long format for statistics), `files` (saves both together), `layout` (cells of both), `summary` (statistics over cells, slices and animals) |
 | `figure/` | Image of the mean signal or one ROI: `svg` draws it, `scale_bar` finds its place, PNG is rendered from the same drawing |
 | `present` | Display texts for results and errors |
+| `presets` | Own texts to choose from, for each field; stored with the settings |
 | `settings`, `saved`, `i18n` | Stored settings and evaluations (both versioned), languages and `tr!` |
 | `app/` | Interface after Atomic Design: `theme` (tokens, light and dark), `atoms`, `molecules`, `organisms`, `pages`; `preview` (image before saving), `chart` (signal over time), `state`, `worker` (background thread), `example` (generated data), `screenshot`. egui only here |
 | `testutil` | Generated tables and values for tests |

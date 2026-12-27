@@ -92,7 +92,10 @@ pub fn exclusion_reason(reason: Option<&ExclusionReason>) -> String {
         Some(ExclusionReason::AmbiguousPeak) => tr!("exclusion.ambiguous_peak"),
         Some(ExclusionReason::NoClearResponse) => tr!("exclusion.no_clear_response"),
         Some(ExclusionReason::ActivityOutside) => tr!("exclusion.activity_outside"),
-        Some(ExclusionReason::Other(_)) => tr!("exclusion.other"),
+        Some(other) => match other.title() {
+            Some(text) => text.to_owned(),
+            None => tr!("exclusion.other"),
+        },
     }
 }
 

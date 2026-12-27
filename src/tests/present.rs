@@ -95,12 +95,13 @@ fn file_errors() {
 
 #[test]
 fn exclusion_reasons_have_different_names() {
-    let own = ExclusionReason::Other("moved".into());
-    let reasons = ExclusionReason::PRESETS.into_iter().chain([own]);
+    let own = ["moved", " "].map(|text| ExclusionReason::Other(text.into()));
+    let reasons = ExclusionReason::PRESETS.into_iter().chain(own);
     let names = std::iter::once(None).chain(reasons.map(Some));
     let names: std::collections::BTreeSet<String> = names
         .map(|reason| exclusion_reason(reason.as_ref()))
         .collect();
-    assert_eq!(names.len(), 5);
+    assert_eq!(names.len(), 6);
+    assert!(names.contains("moved") && names.contains("Eigener Text"));
     assert!(names.contains("Peak nicht eindeutig"));
 }

@@ -11,6 +11,7 @@ pub mod evaluation;
 pub mod figure;
 pub mod i18n;
 pub mod present;
+pub mod presets;
 pub mod saved;
 pub mod settings;
 pub mod workbook;

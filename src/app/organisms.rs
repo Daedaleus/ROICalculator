@@ -14,6 +14,7 @@ use crate::evaluation::{
     ApplicationNumber, Correction, ExclusionReason, Labels, RoiNumber, RowRange,
 };
 use crate::i18n::Language;
+use crate::presets::Presets;
 use crate::saved::{ApplicationInput, SavedEvaluation, Source};
 use crate::settings::{Appearance, FigureSettings, Settings};
 use crate::{present, tr};
@@ -31,6 +32,8 @@ pub enum Action {
     Close,
     SetExporting(bool),
     SetLabels(Labels),
+    /// Own texts were remembered or forgotten.
+    SetPresets(Presets),
     ToggleRoi(RoiNumber),
     /// Take all ROIs in (`true`) or leave all out.
     IncludeAll(bool),
@@ -182,7 +185,12 @@ pub fn roi_list(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
 }
 
 /// Name of the focused ROI, steps to the next one, and whether it is used.
-pub fn roi_header(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
+pub fn roi_header(
+    ui: &mut Ui,
+    state: &State,
+    loaded: &Loaded,
+    presets: &mut Presets,
+) -> Option<Action> {
     let mut action = None;
     let roi = loaded.focused;
     ui.horizontal_wrapped(|ui| {
@@ -199,7 +207,7 @@ pub fn roi_header(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action>
         }
         if loaded.excluded.contains(&roi) {
             let current = loaded.details.reasons.get(&roi);
-            if let Some(reason) = molecules::exclusion_reason(ui, roi, current) {
+            if let Some(reason) = molecules::exclusion_reason(ui, roi, current, presets) {
                 action = Some(Action::SetReason(roi, reason));
             }
             let button = atoms::primary_button(ui, tr!("input.use_again"));
@@ -267,7 +275,7 @@ pub fn signal(ui: &mut Ui, state: &State, loaded: &Loaded, height: f32) -> Optio
 }
 
 /// Inputs and results of every application side by side.
-pub fn applications(ui: &mut Ui, state: &State) -> Option<Action> {
+pub fn applications(ui: &mut Ui, state: &State, presets: &mut Presets) -> Option<Action> {
     let mut action = None;
     let focused = state.focused_results();
     let spacing = 2.0 * theme::SECTION_SPACING;
@@ -286,7 +294,7 @@ pub fn applications(ui: &mut Ui, state: &State) -> Option<Action> {
                     ui.spacing_mut().item_spacing.x = normal;
                     ui.push_id(number.0, |ui| {
                         let placing = state.placing() == Some(*number);
-                        match molecules::application_input(ui, input, placing) {
+                        match molecules::application_input(ui, input, placing, presets) {
                             Some(ApplicationChange::Input(input)) => {
                                 action = Some(Action::SetInput(*number, input));
                             }

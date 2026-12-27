@@ -79,10 +79,11 @@ To build it yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
    choose the file. Earlier measurements are listed to continue them.
 2. **Set the applications:** enter start and end row as Excel shows them, or use
    *In chart* and drag from start to end. Name and treatment are optional, like
-   animal, slice, group, sex and type at the top.
+   animal, slice, group, sex and type at the top. The arrow in a field remembers
+   texts you need again, so that they are always spelled the same.
 3. **Check the ROIs** one after the other. If the wrong peak is used, click the
    right one in the chart or choose *No response*. *Leave out* a ROI that should
-   not be evaluated, and state why.
+   not be evaluated, and state why; own reasons can be remembered, too.
 4. **Save results:** Excel and CSV files, or a graph as image.
 
 Language and colours follow your system; *Settings* changes them.
@@ -112,7 +113,7 @@ area under the curve and the time axis.
 ## Privacy
 
 Everything stays on your computer; the program makes no network requests. It
-stores settings, window position and the inputs of earlier evaluations (names,
+stores settings, remembered texts, window position and the inputs of earlier evaluations (names,
 treatments, rows, corrections, left out ROIs with reasons, animal, slice, sex,
 group and experiment type) with the location of their files, but no measured
 values. The loaded table is never
