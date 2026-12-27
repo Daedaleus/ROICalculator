@@ -5,7 +5,7 @@
 
 use crate::evaluation::{
     Application, ApplicationNumber, ApplicationReport, BASELINE_ROWS, EvaluationError, Report,
-    RoiError, RowRange, RowRangeError,
+    RoiError, RoiResult, RowRange, RowRangeError,
 };
 use crate::tr;
 use crate::workbook::{ReadError, WriteError};
@@ -85,14 +85,35 @@ pub fn application_name(application: &Application) -> String {
     }
 }
 
+/// Result of one ROI, to check its peak.
+pub fn roi_result(application: &Application, result: &RoiResult) -> String {
+    let text = tr!(
+        "results.roi",
+        application = application_name(application),
+        peak = result.peak : {:.1},
+        row = result.peak_row,
+        baseline = result.baseline : {:.1},
+        amplitude = result.amplitude : {:.1}
+    );
+    with_area(text, result.auc)
+}
+
+fn with_area(text: String, area: Option<f64>) -> String {
+    match area {
+        Some(area) => tr!("results.with_auc", result = text, auc = area : {:.0}),
+        None => text,
+    }
+}
+
 pub fn application_result(report: &ApplicationReport) -> String {
-    tr!(
+    let text = tr!(
         "results.application",
         application = application_name(&report.application),
         start = report.application.rows.start(),
         end = report.application.rows.end(),
         amplitude = report.mean_amplitude : {:.1}
-    )
+    );
+    with_area(text, report.mean_auc)
 }
 
 #[cfg(test)]

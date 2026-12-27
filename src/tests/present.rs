@@ -8,9 +8,23 @@ fn report_texts() {
     assert_eq!(summary(&report), "Ausgewertete ROIs: 2, ausgelassen: 1");
     assert_eq!(
         application_result(&report.applications[0]),
-        "Substance A (Zeilen 42–50): mittlere Amplitude 200.0 %"
+        "Substance A (Zeilen 42–50): mittlere Amplitude 200.0 %, AUC 400 % · s"
     );
     assert!(application_result(&report.applications[1]).starts_with("Applikation 2 (Zeilen"));
+}
+
+#[test]
+fn roi_result_names_the_row_of_the_peak() {
+    let report = report();
+    let application = &report.applications[0];
+    let mut result = application.results[0];
+    let text = "Substance A: Peak 20.0 in Zeile 47, Base 10.0, Amplitude 100.0 %";
+    assert_eq!(
+        roi_result(&application.application, &result),
+        format!("{text}, AUC 200 % · s")
+    );
+    result.auc = None;
+    assert_eq!(roi_result(&application.application, &result), text);
 }
 
 #[test]

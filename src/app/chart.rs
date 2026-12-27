@@ -1,14 +1,21 @@
 //! Signal over time, to check start and end of the applications at a glance.
-//! The ROIs stay in the background, their mean stands out.
+//! The ROIs stay in the background, their mean stands out – and one ROI the
+//! user looks at, with its peaks.
 
 use std::collections::BTreeSet;
 
 use eframe::egui::{Align2, Ui};
-use egui_plot::{HoverPosition, Line, Plot, PlotPoint, Span};
+use egui_plot::{HoverPosition, Line, MarkerShape, Plot, PlotPoint, PlotPoints, Points, Span};
 
 use super::theme;
-use crate::evaluation::{Measurement, Roi, RoiNumber, RowRange};
+use crate::evaluation::{Measurement, Roi, RoiNumber, RoiResult, RowRange};
 use crate::tr;
+
+/// One ROI to look at, with its results for the applications.
+pub struct Focused<'a> {
+    pub roi: &'a Roi,
+    pub results: Vec<&'a RoiResult>,
+}
 
 /// Prepared points, so that nothing is calculated per frame.
 pub struct Chart {
@@ -28,7 +35,12 @@ impl Chart {
         }
     }
 
-    pub fn show(&self, ui: &mut Ui, applications: impl Iterator<Item = RowRange>) {
+    pub fn show(
+        &self,
+        ui: &mut Ui,
+        applications: impl Iterator<Item = RowRange>,
+        focused: Option<Focused<'_>>,
+    ) {
         let colors = theme::chart_colors(ui);
         Plot::new("signal")
             .height(theme::CHART_HEIGHT)
@@ -63,6 +75,22 @@ impl Chart {
                         .color(colors.mean)
                         .width(theme::MEAN_LINE_WIDTH),
                 );
+                if let Some(Focused { roi, results }) = focused {
+                    // Own points: an excluded ROI has no prepared line.
+                    let name = tr!("chart.roi", roi = roi.number.0);
+                    plot.line(
+                        Line::new(&name, PlotPoints::Owned(plot_points(roi.points())))
+                            .color(colors.focused)
+                            .width(theme::FOCUSED_LINE_WIDTH),
+                    );
+                    let peaks = results.iter().map(|result| (result.peak_row, result.peak));
+                    plot.points(
+                        Points::new(name, PlotPoints::Owned(plot_points(peaks)))
+                            .shape(MarkerShape::Circle)
+                            .radius(theme::PEAK_MARKER_RADIUS)
+                            .color(colors.focused),
+                    );
+                }
             });
     }
 }

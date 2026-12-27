@@ -2,11 +2,27 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::{Roi, RoiNumber};
+use super::{FIRST_ROW, Roi, RoiNumber};
+
+/// Time of every table row, as far as the table contains it.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct TimeAxis(Vec<Option<f64>>);
+
+impl TimeAxis {
+    /// `times` start at [`FIRST_ROW`].
+    pub fn new(times: Vec<Option<f64>>) -> Self {
+        Self(times)
+    }
+
+    pub fn at(&self, row: usize) -> Option<f64> {
+        self.0.get(row.checked_sub(FIRST_ROW)?).copied().flatten()
+    }
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Measurement {
     pub rois: Vec<Roi>,
+    pub times: TimeAxis,
 }
 
 impl Measurement {

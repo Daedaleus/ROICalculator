@@ -2,9 +2,11 @@
 
 use eframe::egui::{Button, Grid, Slider, Ui};
 
-use super::state::{MAX_APPLICATIONS, State};
+use super::chart::Focused;
+use super::molecules::RoiChange;
+use super::state::{Focus, Loaded, MAX_APPLICATIONS, State};
 use super::{atoms, molecules};
-use crate::evaluation::{ApplicationNumber, RoiNumber};
+use crate::evaluation::ApplicationNumber;
 use crate::i18n::Language;
 use crate::{present, tr};
 
@@ -14,7 +16,8 @@ pub enum Action {
     SetLanguage(Language),
     LoadFile,
     Reset,
-    ToggleRoi(RoiNumber),
+    ChangeRois(RoiChange),
+    Focus(Focus),
     Evaluate,
     Export,
 }
@@ -48,11 +51,7 @@ pub fn form(ui: &mut Ui, state: &mut State) -> Option<Action> {
     });
     if let Some(loaded) = state.loaded() {
         atoms::section_separator(ui);
-        if let Some(roi) = molecules::roi_choice(ui, loaded) {
-            action = Some(Action::ToggleRoi(roi));
-        }
-        loaded.chart.show(ui, state.valid_rows());
-        ui.small(tr!("chart.help"));
+        action = signal(ui, state, loaded).or(action);
     }
     atoms::section_separator(ui);
 
@@ -77,6 +76,23 @@ pub fn form(ui: &mut Ui, state: &mut State) -> Option<Action> {
         action = Some(Action::Evaluate);
     }
     action
+}
+
+/// Choice of the ROIs and their signal over time.
+fn signal(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
+    let change = molecules::roi_choice(ui, loaded).map(Action::ChangeRois);
+    let focus = molecules::focus_choice(ui, loaded).map(Action::Focus);
+    let results = state.focused_results();
+    let focused = loaded.focused_roi().map(|roi| Focused {
+        roi,
+        results: results.iter().map(|(_, result)| result).collect(),
+    });
+    loaded.chart.show(ui, state.valid_rows(), focused);
+    for (application, result) in &results {
+        ui.label(present::roi_result(application, result));
+    }
+    ui.small(tr!("chart.help"));
+    change.or(focus)
 }
 
 /// Progress, error or results of the last job.

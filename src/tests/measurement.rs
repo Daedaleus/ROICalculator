@@ -19,3 +19,10 @@ fn mean_uses_the_existing_values_of_each_row() {
     ];
     assert_eq!(Measurement::mean(&rois), [(2, 2.0), (3, 4.0), (5, 5.0)]);
 }
+
+#[test]
+fn times_belong_to_table_rows() {
+    let times = TimeAxis::new(vec![Some(0.0), None, Some(6.0)]);
+    let at = [1, 2, 3, 4, 5].map(|row| times.at(row));
+    assert_eq!(at, [None, Some(0.0), None, Some(6.0), None]);
+}

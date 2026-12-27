@@ -7,7 +7,7 @@ use super::chart::Chart;
 use super::worker::Message;
 use crate::evaluation::{
     Application, ApplicationNumber, EvaluationError, FIRST_ROW, Measurement, Report, Roi,
-    RoiNumber, RowRange, RowRangeError, evaluate,
+    RoiNumber, RoiResult, RowRange, RowRangeError, TimeAxis, evaluate,
 };
 use crate::workbook::{ReadError, WriteError};
 use crate::{present, tr};
@@ -20,6 +20,16 @@ pub struct ApplicationInput {
     pub name: String,
     pub start: String,
     pub end: String,
+}
+
+impl ApplicationInput {
+    fn application(&self, number: ApplicationNumber) -> Result<Application, RowRangeError> {
+        Ok(Application {
+            number,
+            name: self.name.clone(),
+            rows: RowRange::parse(&self.start, &self.end)?,
+        })
+    }
 }
 
 #[derive(Debug)]
@@ -45,12 +55,23 @@ impl Failure {
     }
 }
 
+/// Choice of the ROI that stands out in the chart.
+#[derive(Debug, Clone, Copy)]
+pub enum Focus {
+    Off,
+    Roi(RoiNumber),
+    Previous,
+    Next,
+}
+
 /// A loaded table with the ROIs left out by the user.
 pub struct Loaded {
     pub file: PathBuf,
     pub measurement: Measurement,
     pub excluded: BTreeSet<RoiNumber>,
-    /// Lines of the included ROIs, renewed when the selection changes.
+    /// ROI that stands out in the chart; may be an excluded one.
+    pub focused: Option<RoiNumber>,
+    /// Prepared lines, renewed when the selection changes.
     pub chart: Chart,
 }
 
@@ -61,8 +82,34 @@ impl Loaded {
             file,
             measurement,
             excluded,
+            focused: None,
             chart,
         }
+    }
+
+    pub fn focused_roi(&self) -> Option<&Roi> {
+        let number = self.focused?;
+        self.measurement.rois.iter().find(|r| r.number == number)
+    }
+
+    /// Previous and next go round, starting at the last or first ROI.
+    fn focus(&mut self, focus: Focus) {
+        let rois = &self.measurement.rois;
+        let current = rois.iter().position(|r| Some(r.number) == self.focused);
+        let last = rois.len() - 1;
+        let index = match focus {
+            Focus::Off => {
+                self.focused = None;
+                return;
+            }
+            Focus::Roi(number) => {
+                self.focused = Some(number);
+                return;
+            }
+            Focus::Previous => current.map_or(last, |i| i.checked_sub(1).unwrap_or(last)),
+            Focus::Next => current.map_or(0, |i| if i == last { 0 } else { i + 1 }),
+        };
+        self.focused = Some(rois[index].number);
     }
 }
 
@@ -114,6 +161,7 @@ impl State {
                 Roi::new(RoiNumber(roi), values.collect())
             })
             .collect();
+        let times = TimeAxis::new((0..ROWS).map(|index| Some(index as f64)).collect());
         let inputs = APPLICATIONS
             .map(|(name, start, end)| ApplicationInput {
                 name: name.to_owned(),
@@ -125,12 +173,13 @@ impl State {
         let mut state = Self {
             loaded: Some(Loaded::new(
                 "experiment.xls".into(),
-                Measurement { rois },
+                Measurement { rois, times },
                 excluded,
             )),
             inputs,
             ..Self::default()
         };
+        state.focus(Focus::Roi(RoiNumber(9)));
         state.evaluate();
         state
     }
@@ -183,6 +232,43 @@ impl State {
         self.discard_results();
     }
 
+    /// Takes all ROIs in or leaves all out.
+    pub fn include_all(&mut self, included: bool) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.excluded = if included {
+                BTreeSet::new()
+            } else {
+                loaded.measurement.rois.iter().map(|r| r.number).collect()
+            };
+            loaded.chart = Chart::new(&loaded.measurement, &loaded.excluded);
+        }
+        self.discard_results();
+    }
+
+    pub fn focus(&mut self, focus: Focus) {
+        if let Some(loaded) = &mut self.loaded {
+            loaded.focus(focus);
+        }
+    }
+
+    /// Results of the focused ROI for all applications with complete rows.
+    pub fn focused_results(&self) -> Vec<(Application, RoiResult)> {
+        let Some(loaded) = &self.loaded else {
+            return Vec::new();
+        };
+        let Some(roi) = loaded.focused_roi() else {
+            return Vec::new();
+        };
+        (1..)
+            .zip(&self.inputs)
+            .filter_map(|(number, input)| {
+                let application = input.application(ApplicationNumber(number)).ok()?;
+                let result = roi.evaluate(application.rows, &loaded.measurement.times);
+                Some((application, result.ok()?))
+            })
+            .collect()
+    }
+
     /// Results no longer match changed inputs.
     pub fn discard_results(&mut self) {
         self.report = None;
@@ -196,13 +282,9 @@ impl State {
             .zip(1..)
             .map(|(input, number)| {
                 let number = ApplicationNumber(number);
-                let rows = RowRange::parse(&input.start, &input.end)
-                    .map_err(|error| Failure::RowRange(number, error))?;
-                Ok(Application {
-                    number,
-                    name: input.name.clone(),
-                    rows,
-                })
+                input
+                    .application(number)
+                    .map_err(|error| Failure::RowRange(number, error))
             })
             .collect()
     }

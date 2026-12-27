@@ -2,7 +2,7 @@
 
 use eframe::egui::{ComboBox, Ui};
 
-use super::state::{ApplicationInput, Loaded};
+use super::state::{ApplicationInput, Focus, Loaded};
 use super::{atoms, theme};
 use crate::evaluation::{ApplicationNumber, RoiNumber};
 use crate::i18n::{Language, Locale};
@@ -40,10 +40,25 @@ pub fn application(ui: &mut Ui, number: ApplicationNumber, input: &mut Applicati
     name || start || end
 }
 
-/// One checkbox per ROI; returns the ROI that was clicked.
-pub fn roi_choice(ui: &mut Ui, loaded: &Loaded) -> Option<RoiNumber> {
-    let mut clicked = None;
-    ui.label(tr!("input.rois"));
+/// Change of the ROIs to evaluate.
+pub enum RoiChange {
+    Toggle(RoiNumber),
+    /// Take all in (`true`) or leave all out.
+    All(bool),
+}
+
+/// One checkbox per ROI and buttons for all of them.
+pub fn roi_choice(ui: &mut Ui, loaded: &Loaded) -> Option<RoiChange> {
+    let mut change = None;
+    ui.horizontal(|ui| {
+        ui.label(tr!("input.rois"));
+        if ui.button(tr!("input.all_rois")).clicked() {
+            change = Some(RoiChange::All(true));
+        }
+        if ui.button(tr!("input.no_rois")).clicked() {
+            change = Some(RoiChange::All(false));
+        }
+    });
     ui.horizontal_wrapped(|ui| {
         for roi in &loaded.measurement.rois {
             let mut included = !loaded.excluded.contains(&roi.number);
@@ -51,9 +66,40 @@ pub fn roi_choice(ui: &mut Ui, loaded: &Loaded) -> Option<RoiNumber> {
                 .checkbox(&mut included, roi.number.0.to_string())
                 .changed()
             {
-                clicked = Some(roi.number);
+                change = Some(RoiChange::Toggle(roi.number));
             }
         }
     });
-    clicked
+    change
+}
+
+/// Choice of the ROI that stands out in the chart, also step by step.
+pub fn focus_choice(ui: &mut Ui, loaded: &Loaded) -> Option<Focus> {
+    let name = |number: RoiNumber| tr!("chart.roi", roi = number.0);
+    let mut choice = None;
+    ui.horizontal(|ui| {
+        ui.label(tr!("chart.focus"));
+        if ui.button("◀").clicked() {
+            choice = Some(Focus::Previous);
+        }
+        let selected = loaded.focused.map_or_else(|| tr!("chart.no_focus"), name);
+        ComboBox::from_id_salt("focus")
+            .selected_text(selected)
+            .show_ui(ui, |ui| {
+                let off = loaded.focused.is_none();
+                if ui.selectable_label(off, tr!("chart.no_focus")).clicked() {
+                    choice = Some(Focus::Off);
+                }
+                for roi in &loaded.measurement.rois {
+                    let current = loaded.focused == Some(roi.number);
+                    if ui.selectable_label(current, name(roi.number)).clicked() {
+                        choice = Some(Focus::Roi(roi.number));
+                    }
+                }
+            });
+        if ui.button("▶").clicked() {
+            choice = Some(Focus::Next);
+        }
+    });
+    choice
 }

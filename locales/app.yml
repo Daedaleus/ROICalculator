@@ -14,12 +14,18 @@ application.unnamed:
 chart.base:
   de: "Base"
   en: "Base"
+chart.focus:
+  de: "Hervorheben:"
+  en: "Highlight:"
 chart.help:
-  de: "Dünn: einzelne ROIs (Name beim Darüberfahren). Blau: Mittelwert. Ziehen verschiebt, Strg + Mausrad zoomt, Doppelklick setzt zurück."
-  en: "Thin: single ROIs (hover for the name). Blue: mean. Drag to move, Ctrl + wheel to zoom, double-click to reset."
+  de: "Blau: Mittelwert. Orange: hervorgehobene ROI, Punkte an ihren Peaks. Ziehen verschiebt, Strg + Mausrad zoomt, Doppelklick setzt zurück."
+  en: "Blue: mean. Orange: highlighted ROI, dots at its peaks. Drag to move, Ctrl + wheel to zoom, double-click to reset."
 chart.mean:
   de: "Mittelwert"
   en: "Mean"
+chart.no_focus:
+  de: "keine"
+  en: "none"
 chart.peak:
   de: "Peak"
   en: "Peak"
@@ -92,6 +98,9 @@ file.load:
 file.none:
   de: "Keine Datei geladen"
   en: "No file loaded"
+input.all_rois:
+  de: "Alle"
+  en: "All"
 input.application_count:
   de: "Anzahl Applikationen"
   en: "Application count"
@@ -104,6 +113,9 @@ input.evaluate:
 input.name:
   de: "%{application} Name:"
   en: "%{application} Name:"
+input.no_rois:
+  de: "Keine"
+  en: "None"
 input.reset:
   de: "Zurücksetzen"
   en: "Reset"
@@ -122,9 +134,15 @@ results.export:
 results.exported:
   de: "Gespeichert: %{file}"
   en: "Saved: %{file}"
+results.roi:
+  de: "%{application}: Peak %{peak} in Zeile %{row}, Base %{baseline}, Amplitude %{amplitude} %"
+  en: "%{application}: peak %{peak} in row %{row}, base %{baseline}, amplitude %{amplitude} %"
 results.summary:
   de: "Ausgewertete ROIs: %{rois}, ausgelassen: %{excluded}"
   en: "Evaluated ROIs: %{rois}, left out: %{excluded}"
+results.with_auc:
+  de: "%{result}, AUC %{auc} % · s"
+  en: "%{result}, AUC %{auc} % · s"
 settings.language:
   de: "Sprache"
   en: "Language"

@@ -14,6 +14,8 @@ fn reads_one_roi_per_column_from_the_input_sheet() {
     let second = values(50, &[(50, 2.0)]);
     let measurement = read_written("Input", &[first.clone(), second.clone()]).unwrap();
     assert_eq!(measurement.rois, [roi(1, &first), roi(2, &second)]);
+    assert_eq!(measurement.times.at(2), Some(1.0));
+    assert_eq!(measurement.times.at(50), Some(49.0));
 }
 
 #[test]

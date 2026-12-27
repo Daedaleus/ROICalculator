@@ -6,7 +6,7 @@ use rust_xlsxwriter::Workbook;
 
 use crate::evaluation::{
     Application, ApplicationNumber, FIRST_ROW, Measurement, Report, Roi, RoiNumber, RowRange,
-    evaluate,
+    TimeAxis, evaluate,
 };
 
 pub fn rows(start: usize, end: usize) -> RowRange {
@@ -38,11 +38,18 @@ pub fn roi(number: usize, values: &[f64]) -> Roi {
     )
 }
 
+/// A row every two seconds.
+pub fn times(last_row: usize) -> TimeAxis {
+    let seconds = (0..last_row + 1 - FIRST_ROW).map(|index| Some(2.0 * index as f64));
+    TimeAxis::new(seconds.collect())
+}
+
 /// Three ROIs with peaks of 20, 30 and 40.
 pub fn measurement() -> Measurement {
     let roi = |number, peak| roi(number, &values(100, &[(47, peak)]));
     Measurement {
         rois: vec![roi(1, 20.0), roi(2, 30.0), roi(3, 40.0)],
+        times: times(100),
     }
 }
 

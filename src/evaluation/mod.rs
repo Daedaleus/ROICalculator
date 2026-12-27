@@ -13,7 +13,7 @@ mod report;
 mod roi;
 mod rows;
 
-pub use measurement::Measurement;
+pub use measurement::{Measurement, TimeAxis};
 pub use report::{
     Application, ApplicationNumber, ApplicationReport, EvaluationError, Report, evaluate,
 };
