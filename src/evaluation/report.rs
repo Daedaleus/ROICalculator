@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use thiserror::Error;
 
-use super::{Measurement, Roi, RoiError, RoiNumber, RoiResult, RowRange};
+use super::{Measurement, Roi, RoiError, RoiNumber, RoiResult, RowRange, TimeAxis};
 
 /// Number of an application, counted from 1 in the order of the inputs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,6 +36,8 @@ pub enum EvaluationError {
 pub struct ApplicationReport {
     pub application: Application,
     pub mean_amplitude: f64,
+    /// Mean of the existing areas, see [`RoiResult::auc`].
+    pub mean_auc: Option<f64>,
     /// One result per ROI, in the order of [`Report::rois`].
     pub results: Vec<RoiResult>,
 }
@@ -63,19 +65,20 @@ pub fn evaluate(
         excluded: excluded.iter().copied().collect(),
         applications: applications
             .iter()
-            .map(|application| evaluate_application(&rois, application))
+            .map(|application| evaluate_application(&rois, &measurement.times, application))
             .collect::<Result<_, _>>()?,
     })
 }
 
 fn evaluate_application(
     rois: &[&Roi],
+    times: &TimeAxis,
     application: &Application,
 ) -> Result<ApplicationReport, EvaluationError> {
     let results = rois
         .iter()
         .map(|roi| {
-            roi.evaluate(application.rows)
+            roi.evaluate(application.rows, times)
                 .map_err(|source| EvaluationError::Roi {
                     application: application.number,
                     roi: roi.number,
@@ -83,12 +86,18 @@ fn evaluate_application(
                 })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let sum: f64 = results.iter().map(|result| result.amplitude).sum();
+    let amplitudes: Vec<f64> = results.iter().map(|result| result.amplitude).collect();
+    let areas: Vec<f64> = results.iter().filter_map(|result| result.auc).collect();
     Ok(ApplicationReport {
         application: application.clone(),
-        mean_amplitude: sum / results.len() as f64,
+        mean_amplitude: mean(&amplitudes),
+        mean_auc: (!areas.is_empty()).then(|| mean(&areas)),
         results,
     })
+}
+
+fn mean(values: &[f64]) -> f64 {
+    values.iter().sum::<f64>() / values.len() as f64
 }
 
 #[cfg(test)]

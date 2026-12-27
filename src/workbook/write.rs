@@ -1,9 +1,9 @@
 //! Writes a report as Excel file with two sheets:
 //!
-//! - results: one row per ROI, for each application baseline, peak and
-//!   amplitude side by side – the layout in which users collect the results of
+//! - results: one row per ROI, for each application baseline, peak,
+//!   amplitude and area side by side – the layout in which users collect the results of
 //!   several measurements, ready to be copied below each other
-//! - applications: rows used, mean amplitude and ROIs left out on purpose
+//! - applications: rows used, means and ROIs left out on purpose
 //!
 //! Amplitudes are Excel formulas, so that every number can be traced. Names of
 //! sheets and columns are part of the file format and therefore do not depend
@@ -21,7 +21,7 @@ use crate::evaluation::{Application, Report};
 const RESULTS_SHEET: &str = "Results";
 const MEASUREMENT_HEADER: &str = "Measurement";
 const ROIS_HEADER: &str = "ROIs";
-const RESULT_HEADERS: [&str; 3] = ["Base", "Peak", "norm Amp"];
+const RESULT_HEADERS: [&str; 4] = ["Base", "Peak", "norm Amp", "AUC"];
 /// Column of the ROI numbers, after the measurement.
 const ROI_COLUMN: u16 = 1;
 const FIRST_APPLICATION_COLUMN: u16 = 2;
@@ -29,13 +29,14 @@ const FIRST_APPLICATION_COLUMN: u16 = 2;
 const FIRST_RESULT_ROW: u32 = 2;
 
 const APPLICATIONS_SHEET: &str = "Applications";
-const APPLICATIONS_HEADER: [&str; 6] = [
+const APPLICATIONS_HEADER: [&str; 7] = [
     "Application",
     "Start",
     "End",
     "Base Rows",
     "Peak Rows",
     "Mean norm Amp",
+    "Mean AUC",
 ];
 
 const EXCLUDED_LABEL: &str = "Excluded ROIs";
@@ -102,8 +103,9 @@ fn write_results(
         let baseline_column = application_column(index);
         let peak_column = baseline_column + 1;
         let amplitude_column = baseline_column + 2;
+        let area_column = baseline_column + 3;
         let title = application_title(&application.application);
-        sheet.merge_range(0, baseline_column, 0, amplitude_column, &title, &centered)?;
+        sheet.merge_range(0, baseline_column, 0, area_column, &title, &centered)?;
         sheet.write_row_with_format(1, baseline_column, RESULT_HEADERS, &bold)?;
         for (row, result) in (FIRST_RESULT_ROW..).zip(&application.results) {
             sheet.write_with_format(row, baseline_column, result.baseline, &number)?;
@@ -112,6 +114,9 @@ fn write_results(
             let peak = row_col_to_cell(row, peak_column);
             let amplitude = formula(format!("=100*({peak}-{base})/{base}"), result.amplitude);
             sheet.write_with_format(row, amplitude_column, amplitude, &number)?;
+            if let Some(area) = result.auc {
+                sheet.write_with_format(row, area_column, area, &number)?;
+            }
         }
     }
     sheet.autofit();
@@ -131,15 +136,18 @@ fn write_applications(sheet: &mut Worksheet, report: &Report) -> Result<(), Xlsx
         sheet.write(row, 3, row_span(&rows.baseline()))?;
         sheet.write(row, 4, row_span(&rows.peak()))?;
 
-        let amplitude_column = application_column(index) + 2;
         let last_row = FIRST_RESULT_ROW + result.results.len() as u32 - 1;
-        let first = row_col_to_cell(FIRST_RESULT_ROW, amplitude_column);
-        let last = row_col_to_cell(last_row, amplitude_column);
-        let mean = formula(
-            format!("=AVERAGE({RESULTS_SHEET}!{first}:{last})"),
-            result.mean_amplitude,
-        );
-        sheet.write_with_format(row, 5, mean, &number)?;
+        let average = |column: u16, result: f64| {
+            let first = row_col_to_cell(FIRST_RESULT_ROW, column);
+            let last = row_col_to_cell(last_row, column);
+            formula(format!("=AVERAGE({RESULTS_SHEET}!{first}:{last})"), result)
+        };
+        let amplitude = average(application_column(index) + 2, result.mean_amplitude);
+        sheet.write_with_format(row, 5, amplitude, &number)?;
+        if let Some(area) = result.mean_auc {
+            let area = average(application_column(index) + 3, area);
+            sheet.write_with_format(row, 6, area, &number)?;
+        }
     }
     if !report.excluded.is_empty() {
         // Below the table, after an empty row.

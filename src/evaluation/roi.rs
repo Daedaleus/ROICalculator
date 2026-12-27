@@ -2,8 +2,8 @@
 
 use thiserror::Error;
 
-use super::RowRange;
 use super::rows::{BASELINE_ROWS, FIRST_ROW};
+use super::{RowRange, TimeAxis};
 
 const PERCENT: f64 = 100.0;
 
@@ -26,21 +26,14 @@ pub enum RoiError {
 pub struct RoiResult {
     pub baseline: f64,
     pub peak: f64,
+    /// First table row with the peak value.
+    pub peak_row: usize,
     /// Rise of the peak above the baseline, in percent of the baseline.
     pub amplitude: f64,
-}
-
-impl RoiResult {
-    pub fn new(peak: f64, baseline: f64) -> Result<Self, RoiError> {
-        if baseline == 0.0 {
-            return Err(RoiError::ZeroBaseline);
-        }
-        Ok(Self {
-            baseline,
-            peak,
-            amplitude: PERCENT * (peak - baseline) / baseline,
-        })
-    }
+    /// Area under the curve from start to end: rise above the baseline in
+    /// percent, integrated over time. Values below the baseline count as
+    /// negative, so that noise cancels out. `None` without times.
+    pub auc: Option<f64>,
 }
 
 /// Values of a region of interest, one per table row. Cells without a number
@@ -68,20 +61,36 @@ impl Roi {
         self.values.len() + FIRST_ROW - 1
     }
 
-    pub fn evaluate(&self, rows: RowRange) -> Result<RoiResult, RoiError> {
+    pub fn evaluate(&self, rows: RowRange, times: &TimeAxis) -> Result<RoiResult, RoiError> {
         if rows.end() > self.last_row() {
             return Err(RoiError::BeyondData {
                 last_row: self.last_row(),
             });
         }
-        RoiResult::new(self.peak(rows)?, self.baseline(rows)?)
+        let (peak_row, peak) = self.peak(rows)?;
+        let baseline = self.baseline(rows)?;
+        if baseline == 0.0 {
+            return Err(RoiError::ZeroBaseline);
+        }
+        let rise = |value: f64| PERCENT * (value - baseline) / baseline;
+        let curve = rows
+            .peak()
+            .filter_map(|row| Some((times.at(row)?, rise(self.value(row).ok()?))));
+        Ok(RoiResult {
+            baseline,
+            peak,
+            peak_row,
+            amplitude: rise(peak),
+            auc: area(curve),
+        })
     }
 
-    /// Missing values are skipped, as long as there is at least one.
-    fn peak(&self, rows: RowRange) -> Result<f64, RoiError> {
+    /// Row and value of the peak. Missing values are skipped, as long as there
+    /// is at least one.
+    fn peak(&self, rows: RowRange) -> Result<(usize, f64), RoiError> {
         rows.peak()
-            .filter_map(|row| self.value(row).ok())
-            .reduce(f64::max)
+            .filter_map(|row| Some((row, self.value(row).ok()?)))
+            .reduce(|highest, next| if next.1 > highest.1 { next } else { highest })
             .ok_or(RoiError::MissingValue { row: rows.start() })
     }
 
@@ -100,6 +109,19 @@ impl Roi {
             .flatten()
             .ok_or(RoiError::MissingValue { row })
     }
+}
+
+/// Area under points of time and value by the trapezoidal rule; `None` with
+/// fewer than two points.
+fn area(points: impl Iterator<Item = (f64, f64)>) -> Option<f64> {
+    let points: Vec<_> = points.collect();
+    if points.len() < 2 {
+        return None;
+    }
+    let trapezoids = points
+        .windows(2)
+        .map(|pair| (pair[1].0 - pair[0].0) * (pair[0].1 + pair[1].1) / 2.0);
+    Some(trapezoids.sum())
 }
 
 #[cfg(test)]

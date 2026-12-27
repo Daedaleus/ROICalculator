@@ -1,5 +1,5 @@
 use super::*;
-use crate::testutil::{application, measurement, report, roi, rows, values};
+use crate::testutil::{application, measurement, report, roi, rows, times, values};
 
 #[test]
 fn evaluates_every_included_roi_for_every_application() {
@@ -16,6 +16,8 @@ fn evaluates_every_included_roi_for_every_application() {
     let amplitudes: Vec<f64> = first.results.iter().map(|r| r.amplitude).collect();
     assert_eq!(amplitudes, [100.0, 300.0]);
     assert_eq!(first.mean_amplitude, 200.0);
+    // Triangles of 100 % and 300 % over 4 s.
+    assert_eq!(first.mean_auc, Some(400.0));
     assert_eq!(second.application.number, ApplicationNumber(2));
     assert_eq!(second.mean_amplitude, 0.0);
 }
@@ -33,6 +35,7 @@ fn needs_an_included_roi() {
 fn error_names_application_and_roi() {
     let measurement = Measurement {
         rois: vec![roi(1, &values(100, &[])), roi(4, &values(60, &[]))],
+        times: times(100),
     };
     let applications = [
         application(1, "", rows(42, 50)),

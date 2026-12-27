@@ -24,6 +24,7 @@ use native_dialog::DialogBuilder;
 use crate::settings::Settings;
 use crate::workbook;
 use crate::{i18n, tr};
+use molecules::RoiChange;
 use organisms::Action;
 use screenshot::Screenshot;
 use state::{Failure, State};
@@ -34,16 +35,24 @@ const APP_ID: &str = "roicalc";
 const SETTINGS_KEY: &str = "settings";
 /// Added to the name of the measurement table.
 const EXPORT_SUFFIX: &str = "-results";
+const SCREENSHOT_STORAGE: &str = "roicalc-screenshot.ron";
+const ICON: &[u8] = include_bytes!("../../assets/icon.png");
 
 /// Opens the window; with `screenshot` only to save an image of it.
 pub fn run(screenshot: Option<PathBuf>) -> eframe::Result {
     let title = format!("{} {}", tr!("app.title"), env!("CARGO_PKG_VERSION"));
+    let icon = eframe::icon_data::from_png_bytes(ICON).expect("the icon is a valid PNG file");
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_icon(icon)
             .with_inner_size(theme::WINDOW_SIZE)
             .with_min_inner_size(theme::MIN_WINDOW_SIZE)
             .with_title(title),
         persist_window: screenshot.is_none(),
+        // Otherwise the image would get the window size of the last session.
+        persistence_path: screenshot
+            .is_some()
+            .then(|| std::env::temp_dir().join(SCREENSHOT_STORAGE)),
         ..Default::default()
     };
     eframe::run_native(
@@ -100,7 +109,9 @@ impl RoiCalculator {
             }
             Action::LoadFile => self.choose_input(),
             Action::Reset => self.state.reset(),
-            Action::ToggleRoi(roi) => self.state.toggle_roi(roi),
+            Action::ChangeRois(RoiChange::Toggle(roi)) => self.state.toggle_roi(roi),
+            Action::ChangeRois(RoiChange::All(included)) => self.state.include_all(included),
+            Action::Focus(focus) => self.state.focus(focus),
             Action::Evaluate => self.state.evaluate(),
             Action::Export => self.export(),
         }

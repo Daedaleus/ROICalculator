@@ -9,10 +9,12 @@ use calamine::{Data, Range, Reader, open_workbook_auto};
 use thiserror::Error;
 
 use super::biff2::{self, Biff2Error};
-use crate::evaluation::{FIRST_ROW, Measurement, Roi, RoiNumber};
+use crate::evaluation::{FIRST_ROW, Measurement, Roi, RoiNumber, TimeAxis};
 
 /// Preferred sheet; without it the first sheet of the file is read.
 const INPUT_SHEET: &str = "Input";
+/// Column with the time (counted from 0).
+const TIME_COLUMN: u32 = 1;
 /// First column with a ROI (counted from 0).
 const FIRST_ROI_COLUMN: u32 = 2;
 /// [`FIRST_ROW`] as calamine counts it (from 0).
@@ -52,21 +54,24 @@ pub fn read_measurement(path: &Path) -> Result<Measurement, ReadError> {
 fn measurement_from_range(range: &Range<Data>) -> Result<Measurement, ReadError> {
     let (last_row, last_column) = range.end().ok_or(ReadError::NoRois)?;
     // Absolute positions: `Range::rows` would start at the first used cell.
+    let numbers = |column| {
+        (FIRST_VALUE_ROW..=last_row)
+            .map(|row| range.get_value((row, column)).and_then(as_number))
+            .collect()
+    };
     let rois: Vec<Roi> = (FIRST_ROI_COLUMN..=last_column)
         .zip(1..)
-        .map(|(column, number)| {
-            let values = (FIRST_VALUE_ROW..=last_row)
-                .map(|row| range.get_value((row, column)).and_then(as_number))
-                .collect();
-            Roi::new(RoiNumber(number), values)
-        })
+        .map(|(column, number)| Roi::new(RoiNumber(number), numbers(column)))
         // Columns with text only, e.g. remarks.
         .filter(|roi| roi.points().next().is_some())
         .collect();
     if rois.is_empty() {
         return Err(ReadError::NoRois);
     }
-    Ok(Measurement { rois })
+    Ok(Measurement {
+        rois,
+        times: TimeAxis::new(numbers(TIME_COLUMN)),
+    })
 }
 
 fn as_number(cell: &Data) -> Option<f64> {

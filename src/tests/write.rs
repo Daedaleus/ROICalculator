@@ -40,20 +40,33 @@ fn applications_are_side_by_side_with_one_row_per_roi() {
             "Substance A",
             "",
             "",
+            "",
             "Application 2",
+            "",
             "",
             ""
         ]
     );
-    assert_eq!(results[1][2..5], RESULT_HEADERS);
-    assert_eq!(results[1][5..8], RESULT_HEADERS);
+    assert_eq!(results[1][2..6], RESULT_HEADERS);
+    assert_eq!(results[1][6..10], RESULT_HEADERS);
     assert_eq!(
         results[2],
-        ["experiment 1", "1", "10", "20", "100", "10", "10", "0"]
+        [
+            "experiment 1",
+            "1",
+            "10",
+            "20",
+            "100",
+            "200",
+            "10",
+            "10",
+            "0",
+            "0"
+        ]
     );
     assert_eq!(
         results[3],
-        ["", "3", "10", "40", "300", "10", "10", "0"],
+        ["", "3", "10", "40", "300", "600", "10", "10", "0", "0"],
         "ROI 2 is excluded"
     );
     assert_eq!(results.len(), 4);
@@ -66,14 +79,19 @@ fn amplitudes_are_formulas() {
         formulas(&path, "Results"),
         [
             "100*(D3-C3)/C3",
-            "100*(G3-F3)/F3",
+            "100*(H3-G3)/G3",
             "100*(D4-C4)/C4",
-            "100*(G4-F4)/F4"
+            "100*(H4-G4)/G4"
         ]
     );
     assert_eq!(
         formulas(&path, "Applications"),
-        ["AVERAGE(Results!E3:E4)", "AVERAGE(Results!H3:H4)"]
+        [
+            "AVERAGE(Results!E3:E4)",
+            "AVERAGE(Results!F3:F4)",
+            "AVERAGE(Results!I3:I4)",
+            "AVERAGE(Results!J3:J4)"
+        ]
     );
 }
 
@@ -84,7 +102,7 @@ fn applications_sheet_shows_rows_and_excluded_rois() {
     assert_eq!(applications[0], APPLICATIONS_HEADER);
     assert_eq!(
         applications[1],
-        ["Substance A", "42", "50", "2-41", "42-50", "200"]
+        ["Substance A", "42", "50", "2-41", "42-50", "200", "400"]
     );
     assert_eq!(applications[4][..2], ["Excluded ROIs", "2"]);
 
@@ -94,6 +112,20 @@ fn applications_sheet_shows_rows_and_excluded_rois() {
     };
     let (_directory, path) = written(&complete);
     assert_eq!(rows(&path, "Applications").len(), 3);
+}
+
+#[test]
+fn areas_stay_empty_without_times() {
+    let mut report = report();
+    for application in &mut report.applications {
+        application.mean_auc = None;
+        for result in &mut application.results {
+            result.auc = None;
+        }
+    }
+    let (_directory, path) = written(&report);
+    assert_eq!(rows(&path, "Results")[2][5], "");
+    assert_eq!(rows(&path, "Applications")[1][6], "");
 }
 
 #[test]

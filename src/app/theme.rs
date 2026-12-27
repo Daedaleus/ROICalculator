@@ -10,6 +10,8 @@ pub const ROW_INPUT_WIDTH: f32 = 70.0;
 pub const CHART_HEIGHT: f32 = 230.0;
 pub const ROI_LINE_WIDTH: f32 = 1.0;
 pub const MEAN_LINE_WIDTH: f32 = 2.5;
+pub const FOCUSED_LINE_WIDTH: f32 = 2.0;
+pub const PEAK_MARKER_RADIUS: f32 = 5.0;
 
 pub fn error_color(ui: &Ui) -> Color32 {
     ui.visuals().error_fg_color
@@ -18,19 +20,29 @@ pub fn error_color(ui: &Ui) -> Color32 {
 pub struct ChartColors {
     pub roi: Color32,
     pub mean: Color32,
+    pub focused: Color32,
     pub baseline: Color32,
     pub peak: Color32,
 }
 
 pub fn chart_colors(ui: &Ui) -> ChartColors {
-    let (roi, mean) = if ui.visuals().dark_mode {
-        (Color32::from_gray(95), Color32::from_rgb(0x33, 0x8c, 0xed))
+    let (roi, mean, focused) = if ui.visuals().dark_mode {
+        (
+            Color32::from_gray(95),
+            Color32::from_rgb(0x33, 0x8c, 0xed),
+            Color32::from_rgb(0xe7, 0x66, 0x24),
+        )
     } else {
-        (Color32::from_gray(185), Color32::from_rgb(0x25, 0x7d, 0xe0))
+        (
+            Color32::from_gray(185),
+            Color32::from_rgb(0x25, 0x7d, 0xe0),
+            Color32::from_rgb(0xf4, 0x72, 0x30),
+        )
     };
     ChartColors {
         roi,
         mean,
+        focused,
         baseline: Color32::from_gray(128).gamma_multiply(0.18),
         peak: mean.gamma_multiply(0.18),
     }

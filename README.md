@@ -5,7 +5,7 @@
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
 
 Evaluates **regions of interest (ROIs)** from an Excel table of an experiment:
-it shows the signal over time, calculates base, peak and amplitude of each ROI
+it shows the signal over time, calculates base, peak, amplitude and area under the curve of each ROI
 for every application and exports the results as an Excel file.
 
 The interface is available in **English and German** (follows the operating
@@ -18,10 +18,12 @@ system, changeable in the window).
 1. *Load file*: choose the Excel table (`.xls` or `.xlsx`, also the very old
    Excel 2 format).
 2. Untick ROIs that should not be evaluated. They are missing in chart, mean
-   and results; the others keep their number.
+   and results; the others keep their number. *All* and *None* change every ROI
+   at once.
 3. Set the number of applications and enter name (optional), start and end row
    of each. Rows are counted as Excel shows them. The chart marks the rows used
-   for base and peak.
+   for base and peak. *Highlight* one ROI to see its line, its peaks and
+   their rows, for example to check that the right peak is used.
 4. *Evaluate* shows the mean amplitude per application.
 5. *Export* saves all results.
 
@@ -32,7 +34,7 @@ The sheet `Input` is read, or the first sheet if there is none with this name.
 | Part | Content |
 |---|---|
 | Column A | Labels (not evaluated) |
-| Column B | Time (not evaluated) |
+| Column B | Time in seconds, for the area under the curve |
 | Column C and following | One ROI per column |
 | Row 1 | Headings (not evaluated) |
 | Row 2 and following | One measured value per row |
@@ -44,11 +46,13 @@ The sheet `Input` is read, or the first sheet if there is none with this name.
 | Base | Mean of the 40 rows before the start row |
 | Peak | Highest value from start to end row, both included |
 | norm Amp | 100 × (Peak − Base) / Base |
-| Mean norm Amp | Mean of the amplitudes of all evaluated ROIs for one application |
+| AUC | Area under the curve from start to end row: 100 × (value − Base) / Base over time (trapezoidal rule), in % · s |
+| Mean norm Amp, Mean AUC | Mean of all evaluated ROIs for one application |
 
 The start must be at least row 42, so that there are 40 rows before it. A
 missing value in the base is reported as an error; missing values in the peak
-range are skipped.
+range are skipped. Values below the base reduce the AUC. Without times it stays
+empty.
 
 Version 0.1.0 and the Python predecessor
 [RoiCalc](https://github.com/Daedaleus/RoiCalc) counted start and end from row 5
@@ -58,9 +62,9 @@ and searched the peak three rows later. With row numbers as input their base is
 ### Exported file
 
 The sheet `Results` has one row per ROI and for each application the columns
-`Base`, `Peak` and `norm Amp` side by side. Amplitudes are Excel formulas. The
-sheet `Applications` lists the rows used, the mean amplitude and the ROIs that
-were left out.
+`Base`, `Peak`, `norm Amp` and `AUC` side by side. Amplitudes are Excel formulas. The
+sheet `Applications` lists the rows used, the means and the ROIs that were
+left out.
 
 ## Installation
 
