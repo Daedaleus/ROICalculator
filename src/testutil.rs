@@ -18,6 +18,7 @@ pub fn application(number: usize, name: &str, rows: RowRange) -> Application {
     Application {
         number: ApplicationNumber(number),
         name: name.to_owned(),
+        treatment: String::new(),
         rows,
     }
 }

@@ -16,6 +16,7 @@ instead. This is a hobby project, so please allow some time for a fix.
 - Reads the Excel file you choose and writes exports and images where you
   choose. *Add to results file* changes the file you choose.
 - Stores settings, window position and the inputs of earlier evaluations (names,
-  rows, left out ROIs, corrections, animal and slice) in its data directory
-  (`%APPDATA%\roicalc` on Windows), but no measured values.
+  treatments, rows, corrections, left out ROIs with reasons, animal, slice, sex,
+  group and experiment type) in its data directory (`%APPDATA%\roicalc` on
+  Windows), but no measured values.
 - Makes no network requests; the GitHub link opens in your browser.

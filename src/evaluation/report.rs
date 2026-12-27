@@ -19,6 +19,8 @@ pub struct Application {
     pub number: ApplicationNumber,
     /// Name given by the user, e.g. the substance; may be empty.
     pub name: String,
+    /// What the cells were treated with, e.g. an antagonist; may be empty.
+    pub treatment: String,
     pub rows: RowRange,
 }
 
@@ -53,6 +55,9 @@ pub struct ApplicationReport {
     pub mean_auc: Option<f64>,
     /// One result per ROI, in the order of [`Report::rois`].
     pub results: Vec<RoiResult>,
+    /// Results of the ROIs left out, in the order of [`Report::excluded`]. They
+    /// count nowhere; `None` if a ROI cannot be evaluated.
+    pub excluded: Vec<Option<RoiResult>>,
 }
 
 impl ApplicationReport {
@@ -63,7 +68,7 @@ impl ApplicationReport {
     }
 
     pub fn responding(&self) -> usize {
-        self.results.iter().filter(|r| r.amplitude > 0.0).count()
+        self.results.iter().filter(|r| r.responds()).count()
     }
 }
 
@@ -99,6 +104,10 @@ pub fn evaluate(
     applications: &[Application],
 ) -> Result<Report, EvaluationError> {
     let rois: Vec<&Roi> = measurement.included(excluded).collect();
+    let left_out: Vec<Option<&Roi>> = excluded
+        .iter()
+        .map(|number| measurement.rois.iter().find(|roi| roi.number == *number))
+        .collect();
     if rois.is_empty() {
         return Err(EvaluationError::NoRois);
     }
@@ -110,9 +119,18 @@ pub fn evaluate(
             .iter()
             .map(|application| {
                 let times = &measurement.times;
-                evaluate_application(&rois, times, corrections, response_limit, application)
+                let mut report =
+                    evaluate_application(&rois, times, corrections, response_limit, application)?;
+                let results = left_out.iter().map(|roi| {
+                    let roi = (*roi)?;
+                    let correction = corrections.get(application.number, roi.number);
+                    roi.evaluate_with(application.rows, times, response_limit, correction)
+                        .ok()
+                });
+                report.excluded = results.collect();
+                Ok(report)
             })
-            .collect::<Result<_, _>>()?,
+            .collect::<Result<_, EvaluationError>>()?,
     })
 }
 
@@ -142,6 +160,7 @@ fn evaluate_application(
         mean_amplitude: mean(&amplitudes),
         mean_auc: (!areas.is_empty()).then(|| mean(&areas)),
         results,
+        excluded: Vec::new(),
     })
 }
 

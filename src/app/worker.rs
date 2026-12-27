@@ -8,25 +8,23 @@ use std::thread::JoinHandle;
 use eframe::egui;
 
 use super::state::Failure;
-use crate::evaluation::{Labels, Measurement, Report, Trace};
+use crate::evaluation::{Details, Measurement, Report, Trace};
 use crate::figure::{self, Style};
 use crate::workbook;
 
+/// Evaluation of one measurement and where to save it.
+pub struct Results {
+    pub report: Report,
+    pub details: Details,
+    pub input: PathBuf,
+    pub output: PathBuf,
+}
+
 pub enum Job {
     Load(PathBuf),
-    Export {
-        report: Report,
-        labels: Labels,
-        input: PathBuf,
-        output: PathBuf,
-    },
-    /// Adds the report to an existing file with results.
-    Append {
-        report: Report,
-        labels: Labels,
-        input: PathBuf,
-        output: PathBuf,
-    },
+    Export(Results),
+    /// Adds the results to an existing file.
+    Append(Results),
     /// Saves an image of a signal.
     Figure {
         trace: Trace,
@@ -37,7 +35,8 @@ pub enum Job {
 
 pub enum Message {
     Loaded(Result<(PathBuf, Measurement), Failure>),
-    Exported(Result<PathBuf, Failure>),
+    /// All saved files.
+    Exported(Result<Vec<PathBuf>, Failure>),
 }
 
 pub struct Worker {
@@ -101,23 +100,13 @@ fn run(job: Job) -> Message {
                     .map_err(Failure::Read),
             )
         }
-        Job::Export {
-            report,
-            labels,
-            input,
-            output,
-        } => {
-            let written = workbook::write_report(&report, &labels, &input, &output);
-            Message::Exported(written.map(|()| output).map_err(Failure::Write))
+        Job::Export(r) => {
+            let written = workbook::write_report(&r.report, &r.details, &r.input, &r.output);
+            Message::Exported(written.map_err(Failure::Write))
         }
-        Job::Append {
-            report,
-            labels,
-            input,
-            output,
-        } => {
-            let written = workbook::append_report(&report, &labels, &input, &output);
-            Message::Exported(written.map(|()| output).map_err(Failure::Write))
+        Job::Append(r) => {
+            let written = workbook::append_report(&r.report, &r.details, &r.input, &r.output);
+            Message::Exported(written.map_err(Failure::Write))
         }
         Job::Figure {
             trace,
@@ -125,7 +114,7 @@ fn run(job: Job) -> Message {
             output,
         } => {
             let written = figure::save(&trace, style, &output);
-            Message::Exported(written.map(|()| output).map_err(Failure::Figure))
+            Message::Exported(written.map(|()| vec![output]).map_err(Failure::Figure))
         }
     }
 }

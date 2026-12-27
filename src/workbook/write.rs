@@ -1,13 +1,14 @@
 //! Writes a report as new Excel file, see [`super::layout`].
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use rust_xlsxwriter::{Format, FormatAlign, Formula, Workbook, Worksheet, XlsxError};
 use thiserror::Error;
 
+use super::files::{self, Export};
 use super::layout::{self, Cell, Content, Look};
 use super::summary::{Block, SUMMARY_SHEET, summary_cells};
-use crate::evaluation::{Labels, Report};
+use crate::evaluation::{Details, Report};
 
 #[derive(Debug, Error)]
 pub enum WriteError {
@@ -23,24 +24,26 @@ pub enum WriteError {
     OtherColumns,
     #[error("the file already contains {measurement}")]
     AlreadyContained { measurement: String },
+    #[error("{} belongs to something else", path.display())]
+    OtherTable { path: PathBuf },
 }
 
-/// Saves the report under `path`. `input` is the file with the measured
-/// values, which is never overwritten.
+/// Saves the report under `path`, with a text file for statistics beside it;
+/// returns both paths. `input` is the file with the measured values, which is
+/// never overwritten.
 pub fn write_report(
     report: &Report,
-    labels: &Labels,
+    details: &Details,
     input: &Path,
     path: &Path,
-) -> Result<(), WriteError> {
+) -> Result<Vec<PathBuf>, WriteError> {
     if is_same_file(input, path) {
         return Err(WriteError::OverwritesInput);
     }
     // Build the whole file first, so that an error leaves an existing file as
     // it is.
-    let content = build_workbook(report, labels, &measurement_name(input))?;
-    std::fs::write(path, content)?;
-    Ok(())
+    let content = build_workbook(report, details, &measurement_name(input))?;
+    files::save(content, path, report, details, input, Export::New)
 }
 
 /// Name of a measurement in the results.
@@ -59,7 +62,7 @@ pub(super) fn is_same_file(a: &Path, b: &Path) -> bool {
 
 fn build_workbook(
     report: &Report,
-    labels: &Labels,
+    details: &Details,
     measurement: &str,
 ) -> Result<Vec<u8>, XlsxError> {
     let mut workbook = Workbook::new();
@@ -88,7 +91,7 @@ fn build_workbook(
     let rows = layout::application_rows(
         report,
         measurement,
-        labels,
+        details,
         0,
         layout::RESULTS_SHEET,
         first_row,
@@ -97,7 +100,7 @@ fn build_workbook(
     applications.autofit();
 
     let summary = workbook.add_worksheet().set_name(SUMMARY_SHEET)?;
-    let block = Block::new(report, measurement, labels, first_row);
+    let block = Block::new(report, measurement, &details.labels, first_row);
     let titles = layout::application_titles(report);
     let cells = summary_cells(&titles, &[block], layout::RESULTS_SHEET);
     write_cells(summary, &cells)?;

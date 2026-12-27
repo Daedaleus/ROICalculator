@@ -4,8 +4,8 @@
 //! language stays after a switch.
 
 use crate::evaluation::{
-    Application, ApplicationNumber, ApplicationReport, BASELINE_ROWS, EvaluationError, Report,
-    RoiError, RoiResult, RowRange, RowRangeError,
+    Application, ApplicationNumber, ApplicationReport, BASELINE_ROWS, EvaluationError,
+    ExclusionReason, Report, RoiError, RoiResult, RowRange, RowRangeError,
 };
 use crate::figure::FigureError;
 use crate::tr;
@@ -69,6 +69,7 @@ pub fn write_error(error: &WriteError) -> String {
         WriteError::AlreadyContained { measurement } => {
             tr!("error.already_contained", measurement = measurement)
         }
+        WriteError::OtherTable { path } => tr!("error.other_table", file = path.display()),
         WriteError::OverwritesInput => tr!("error.overwrites_input"),
         WriteError::Excel(cause) => tr!("error.write_file", cause = cause),
         WriteError::Io(cause) => tr!("error.write_file", cause = cause),
@@ -81,6 +82,16 @@ pub fn figure_error(error: &FigureError) -> String {
         FigureError::ScaleBarSize => tr!("error.scale_bar_size"),
         FigureError::Draw(cause) => tr!("error.write_file", cause = cause),
         FigureError::Io(cause) => tr!("error.write_file", cause = cause),
+    }
+}
+
+pub fn exclusion_reason(reason: Option<&ExclusionReason>) -> String {
+    match reason {
+        None => tr!("exclusion.none"),
+        Some(ExclusionReason::AmbiguousPeak) => tr!("exclusion.ambiguous_peak"),
+        Some(ExclusionReason::NoClearResponse) => tr!("exclusion.no_clear_response"),
+        Some(ExclusionReason::ActivityOutside) => tr!("exclusion.activity_outside"),
+        Some(ExclusionReason::Other(_)) => tr!("exclusion.other"),
     }
 }
 

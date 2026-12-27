@@ -6,7 +6,7 @@ use super::chart::{ChartEvent, Focused};
 use super::molecules::{ApplicationChange, FigureChange, RoiChange};
 use super::state::{Focus, Loaded, MAX_APPLICATIONS, State};
 use super::{atoms, molecules};
-use crate::evaluation::{ApplicationNumber, Correction, RoiNumber, RowRange};
+use crate::evaluation::{ApplicationNumber, Correction, ExclusionReason, RoiNumber, RowRange};
 use crate::i18n::Language;
 use crate::settings::FigureSettings;
 use crate::{present, tr};
@@ -19,6 +19,8 @@ pub enum Action {
     LoadFile,
     Reset,
     ChangeRois(RoiChange),
+    /// Why a ROI was left out.
+    SetReason(RoiNumber, Option<ExclusionReason>),
     Focus(Focus),
     /// Of the focused ROI; `None` returns to the automatic peak.
     Correct(ApplicationNumber, Option<Correction>),
@@ -118,6 +120,8 @@ pub fn form(ui: &mut Ui, state: &mut State, response_limit: f64) -> Option<Actio
 /// Choice of the ROIs and their signal over time.
 fn signal(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
     let change = molecules::roi_choice(ui, loaded).map(Action::ChangeRois);
+    let reason = molecules::exclusion_reasons(ui, loaded)
+        .map(|(roi, reason)| Action::SetReason(roi, reason));
     let focus = molecules::focus_choice(ui, loaded).map(Action::Focus);
     let results = state.focused_results();
     let focused = loaded.focused_roi().map(|roi| Focused {
@@ -153,7 +157,7 @@ fn signal(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
         Some(application) => ui.strong(tr!("chart.placing", application = application.0)),
         None => ui.small(tr!("chart.help")),
     };
-    change.or(focus).or(chart).or(correction)
+    change.or(reason).or(focus).or(chart).or(correction)
 }
 
 /// Progress, error or results of the last job.
@@ -174,7 +178,10 @@ pub fn results(ui: &mut Ui, state: &State, figure: FigureSettings) -> Option<Act
     }
     let action = ui
         .horizontal(|ui| {
-            let export = ui.button(tr!("results.export")).clicked();
+            let export = ui
+                .button(tr!("results.export"))
+                .on_hover_text(tr!("results.export_help"))
+                .clicked();
             let append = ui
                 .button(tr!("results.append"))
                 .on_hover_text(tr!("results.append_help"))
@@ -191,7 +198,7 @@ pub fn results(ui: &mut Ui, state: &State, figure: FigureSettings) -> Option<Act
         FigureChange::Settings(settings) => Action::SetFigure(settings),
         FigureChange::Save(roi) => Action::SaveFigure(roi),
     });
-    if let Some(file) = state.exported() {
+    for file in state.exported() {
         ui.label(tr!("results.exported", file = file.display()));
     }
     action.or(figure)

@@ -18,7 +18,7 @@ mod state;
 mod theme;
 mod worker;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use eframe::egui;
 use native_dialog::DialogBuilder;
@@ -32,7 +32,7 @@ use molecules::RoiChange;
 use organisms::Action;
 use screenshot::Screenshot;
 use state::{Failure, State};
-use worker::{Job, Worker};
+use worker::{Job, Results, Worker};
 
 /// Also names the directory of the stored settings.
 const APP_ID: &str = "roicalc";
@@ -126,6 +126,7 @@ impl RoiCalculator {
             Action::Reset => self.state.reset(),
             Action::ChangeRois(RoiChange::Toggle(roi)) => self.state.toggle_roi(roi),
             Action::ChangeRois(RoiChange::All(included)) => self.state.include_all(included),
+            Action::SetReason(roi, reason) => self.state.set_reason(roi, reason),
             Action::Focus(focus) => self.state.focus(focus),
             Action::Correct(application, correction) => {
                 self.state.correct(application, correction);
@@ -156,54 +157,58 @@ impl RoiCalculator {
         }
     }
 
-    fn export(&mut self) {
-        let (Some(loaded), Some(report)) = (self.state.loaded(), self.state.report()) else {
-            return;
-        };
+    /// Asks where to save the results; `None` if there are none, or after
+    /// cancelling.
+    fn choose_output(
+        &mut self,
+        ask: impl FnOnce(&Path) -> native_dialog::Result<Option<PathBuf>>,
+    ) -> Option<Results> {
+        let loaded = self.state.loaded()?;
+        let report = self.state.report()?.clone();
         let input = loaded.file.clone();
-        let labels = loaded.labels.clone();
-        let report = report.clone();
-        let name = input.file_stem().unwrap_or_default().to_string_lossy();
-        let file_name = format!("{name}{EXPORT_SUFFIX}.{}", workbook::EXPORT_EXTENSION);
-        let choice = DialogBuilder::file()
-            .set_title(tr!("results.export"))
-            .set_filename(file_name)
-            .add_filter(tr!("file.excel"), [workbook::EXPORT_EXTENSION])
-            .save_single_file()
-            .show();
-        match choice {
-            Ok(Some(output)) => self.submit(Job::Export {
+        let details = loaded.details.clone();
+        match ask(&input) {
+            Ok(output) => Some(Results {
                 report,
-                labels,
+                details,
                 input,
-                output,
+                output: output?,
             }),
-            Ok(None) => {}
-            Err(error) => self.state.fail(Failure::Dialog(error)),
+            Err(error) => {
+                self.state.fail(Failure::Dialog(error));
+                None
+            }
+        }
+    }
+
+    fn export(&mut self) {
+        let results = self.choose_output(|input| {
+            let name = input.file_stem().unwrap_or_default().to_string_lossy();
+            DialogBuilder::file()
+                .set_title(tr!("results.export"))
+                .set_filename(format!(
+                    "{name}{EXPORT_SUFFIX}.{}",
+                    workbook::EXPORT_EXTENSION
+                ))
+                .add_filter(tr!("file.excel"), [workbook::EXPORT_EXTENSION])
+                .save_single_file()
+                .show()
+        });
+        if let Some(results) = results {
+            self.submit(Job::Export(results));
         }
     }
 
     fn append(&mut self) {
-        let (Some(loaded), Some(report)) = (self.state.loaded(), self.state.report()) else {
-            return;
-        };
-        let input = loaded.file.clone();
-        let labels = loaded.labels.clone();
-        let report = report.clone();
-        let choice = DialogBuilder::file()
-            .set_title(tr!("results.append"))
-            .add_filter(tr!("file.excel"), [workbook::EXPORT_EXTENSION])
-            .open_single_file()
-            .show();
-        match choice {
-            Ok(Some(output)) => self.submit(Job::Append {
-                report,
-                labels,
-                input,
-                output,
-            }),
-            Ok(None) => {}
-            Err(error) => self.state.fail(Failure::Dialog(error)),
+        let results = self.choose_output(|_| {
+            DialogBuilder::file()
+                .set_title(tr!("results.append"))
+                .add_filter(tr!("file.excel"), [workbook::EXPORT_EXTENSION])
+                .open_single_file()
+                .show()
+        });
+        if let Some(results) = results {
+            self.submit(Job::Append(results));
         }
     }
 

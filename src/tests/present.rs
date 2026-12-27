@@ -1,5 +1,5 @@
 use super::*;
-use crate::evaluation::{Correction, RoiNumber};
+use crate::evaluation::{Correction, ExclusionReason, RoiNumber};
 use crate::testutil::report;
 
 #[test]
@@ -76,6 +76,8 @@ fn file_errors() {
     assert!(read_error(&ReadError::Excel(cause().into())).contains("disk full"));
     assert!(read_error(&ReadError::Io(cause())).contains("disk full"));
     assert!(write_error(&WriteError::OtherColumns).contains("dieselben Applikationen"));
+    let path = "all_long.csv".into();
+    assert!(write_error(&WriteError::OtherTable { path }).contains("all_long.csv"));
     let measurement = "experiment 1".to_owned();
     let contained = WriteError::AlreadyContained { measurement };
     assert!(write_error(&contained).contains("experiment 1"));
@@ -89,4 +91,16 @@ fn file_errors() {
     assert!(figure_error(&FigureError::Io(cause())).contains("disk full"));
     let excel = rust_xlsxwriter::XlsxError::ParameterError("bad".into());
     assert!(write_error(&WriteError::Excel(excel)).contains("bad"));
+}
+
+#[test]
+fn exclusion_reasons_have_different_names() {
+    let own = ExclusionReason::Other("moved".into());
+    let reasons = ExclusionReason::PRESETS.into_iter().chain([own]);
+    let names = std::iter::once(None).chain(reasons.map(Some));
+    let names: std::collections::BTreeSet<String> = names
+        .map(|reason| exclusion_reason(reason.as_ref()))
+        .collect();
+    assert_eq!(names.len(), 5);
+    assert!(names.contains("Peak nicht eindeutig"));
 }

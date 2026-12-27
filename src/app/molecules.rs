@@ -1,10 +1,12 @@
 //! Combinations of a few atoms with one task.
 
-use eframe::egui::{Button, ComboBox, DragValue, Ui};
+use eframe::egui::{Button, CollapsingHeader, ComboBox, DragValue, Grid, ScrollArea, Ui};
 
 use super::state::{Focus, Loaded};
 use super::{atoms, theme};
-use crate::evaluation::{Application, ApplicationNumber, Correction, Labels, RoiNumber, RoiResult};
+use crate::evaluation::{
+    Application, ApplicationNumber, Correction, ExclusionReason, Labels, RoiNumber, RoiResult,
+};
 use crate::i18n::{Language, Locale};
 use crate::saved::ApplicationInput;
 use crate::settings::FigureSettings;
@@ -37,7 +39,7 @@ pub enum ApplicationChange {
     Place,
 }
 
-/// Name, start and end of one application. `placing` tells whether its rows are
+/// Name, treatment, start and end of one application. `placing` tells whether its rows are
 /// being set in the chart; `None` without a chart.
 pub fn application(
     ui: &mut Ui,
@@ -47,6 +49,12 @@ pub fn application(
 ) -> Option<ApplicationChange> {
     let name_label = tr!("input.name", application = number.0);
     let name = atoms::text_input(ui, name_label, &mut input.name, theme::NAME_INPUT_WIDTH);
+    let treatment = atoms::text_input(
+        ui,
+        tr!("input.treatment"),
+        &mut input.treatment,
+        theme::LABEL_INPUT_WIDTH,
+    );
     let row_width = theme::ROW_INPUT_WIDTH;
     let start = atoms::text_input(ui, tr!("input.start"), &mut input.start, row_width);
     let end = atoms::text_input(ui, tr!("input.end"), &mut input.end, row_width);
@@ -58,11 +66,11 @@ pub fn application(
     if place {
         Some(ApplicationChange::Place)
     } else {
-        (name || start || end).then_some(ApplicationChange::Edited)
+        (name || treatment || start || end).then_some(ApplicationChange::Edited)
     }
 }
 
-/// Animal and slice of the measurement.
+/// What the user states about the measurement; all of it is optional.
 pub fn labels(ui: &mut Ui, labels: &mut Labels) {
     let width = theme::LABEL_INPUT_WIDTH;
     ui.horizontal(|ui| {
@@ -71,6 +79,14 @@ pub fn labels(ui: &mut Ui, labels: &mut Labels) {
     })
     .response
     .on_hover_text(tr!("input.labels_help"));
+    ui.horizontal_wrapped(|ui| {
+        let experiment_type = &mut labels.experiment_type;
+        atoms::text_input(ui, tr!("input.group"), &mut labels.group, width);
+        atoms::text_input(ui, tr!("input.sex"), &mut labels.sex, width);
+        atoms::text_input(ui, tr!("input.experiment_type"), experiment_type, width);
+    })
+    .response
+    .on_hover_text(tr!("input.statements_help"));
 }
 
 /// Limit below which a ROI does not react; returns the new one after a change.
@@ -140,6 +156,66 @@ pub fn roi_choice(ui: &mut Ui, loaded: &Loaded) -> Option<RoiChange> {
         }
     });
     change
+}
+
+/// Why each excluded ROI was left out; returns the new reason after a change.
+pub fn exclusion_reasons(
+    ui: &mut Ui,
+    loaded: &Loaded,
+) -> Option<(RoiNumber, Option<ExclusionReason>)> {
+    if loaded.excluded.is_empty() {
+        return None;
+    }
+    let mut change = None;
+    CollapsingHeader::new(tr!("exclusion.title", count = loaded.excluded.len()))
+        .id_salt("exclusion")
+        .default_open(true)
+        .show(ui, |ui| {
+            // All ROIs of a measurement may be left out.
+            ScrollArea::vertical()
+                .id_salt("exclusion_rows")
+                .max_height(theme::REASONS_HEIGHT)
+                .show(ui, |ui| {
+                    Grid::new("exclusion_grid").show(ui, |ui| {
+                        for roi in &loaded.excluded {
+                            let current = loaded.details.reasons.get(roi);
+                            ui.label(tr!("chart.roi", roi = roi.0));
+                            if let Some(reason) = exclusion_reason(ui, *roi, current) {
+                                change = Some((*roi, reason));
+                            }
+                            ui.end_row();
+                        }
+                    });
+                });
+        });
+    change
+}
+
+fn exclusion_reason(
+    ui: &mut Ui,
+    roi: RoiNumber,
+    current: Option<&ExclusionReason>,
+) -> Option<Option<ExclusionReason>> {
+    let mut selected = current.cloned();
+    let own_text = match current {
+        Some(ExclusionReason::Other(text)) => text.clone(),
+        _ => String::new(),
+    };
+    ComboBox::from_id_salt(("reason", roi.0))
+        .width(theme::REASON_WIDTH)
+        .selected_text(present::exclusion_reason(current))
+        .show_ui(ui, |ui| {
+            let own_text = ExclusionReason::Other(own_text);
+            let reasons = ExclusionReason::PRESETS.into_iter().chain([own_text]);
+            for option in std::iter::once(None).chain(reasons.map(Some)) {
+                let name = present::exclusion_reason(option.as_ref());
+                ui.selectable_value(&mut selected, option, name);
+            }
+        });
+    if let Some(ExclusionReason::Other(text)) = &mut selected {
+        atoms::text_input(ui, String::new(), text, theme::REASON_WIDTH);
+    }
+    (selected.as_ref() != current).then_some(selected)
 }
 
 /// Choice of the ROI that stands out in the chart, also step by step.
