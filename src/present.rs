@@ -7,6 +7,7 @@ use crate::evaluation::{
     Application, ApplicationNumber, ApplicationReport, BASELINE_ROWS, EvaluationError, Report,
     RoiError, RoiResult, RowRange, RowRangeError,
 };
+use crate::figure::FigureError;
 use crate::tr;
 use crate::workbook::{ReadError, WriteError};
 
@@ -71,6 +72,14 @@ pub fn write_error(error: &WriteError) -> String {
         WriteError::OverwritesInput => tr!("error.overwrites_input"),
         WriteError::Excel(cause) => tr!("error.write_file", cause = cause),
         WriteError::Io(cause) => tr!("error.write_file", cause = cause),
+    }
+}
+
+pub fn figure_error(error: &FigureError) -> String {
+    match error {
+        FigureError::UnknownFormat => tr!("error.unknown_image_format"),
+        FigureError::Draw(cause) => tr!("error.write_file", cause = cause),
+        FigureError::Io(cause) => tr!("error.write_file", cause = cause),
     }
 }
 

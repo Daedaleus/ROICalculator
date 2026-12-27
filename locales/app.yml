@@ -101,6 +101,9 @@ error.overwrites_input:
 error.read_file:
   de: "Die Datei konnte nicht gelesen werden: %{cause}"
   en: "Could not read the file: %{cause}"
+error.unknown_image_format:
+  de: "Das Bild muss auf .png oder .svg enden."
+  en: "The image has to end with .png or .svg."
 error.worker_stopped:
   de: "Die Auswertung ist abgestürzt. Bitte das Programm neu starten."
   en: "The evaluation has crashed. Please restart the program."
@@ -119,6 +122,12 @@ file.load:
 file.none:
   de: "Keine Datei geladen"
   en: "No file loaded"
+file.png:
+  de: "PNG-Bild (300 dpi)"
+  en: "PNG image (300 dpi)"
+file.svg:
+  de: "SVG-Vektorgrafik"
+  en: "SVG vector graphic"
 input.all_rois:
   de: "Alle"
   en: "All"
@@ -182,6 +191,12 @@ results.export:
 results.exported:
   de: "Gespeichert: %{file}"
   en: "Saved: %{file}"
+results.figure:
+  de: "Graf als Bild speichern"
+  en: "Save graph as image"
+results.figure_help:
+  de: "Mittelwert ± SEM der ausgewerteten ROIs, bezogen auf die Base der ersten Applikation."
+  en: "Mean ± SEM of the evaluated ROIs, relative to the base of the first application."
 results.no_response:
   de: "%{application}: keine Reaktion, Base %{baseline}"
   en: "%{application}: no response, base %{baseline}"

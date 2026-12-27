@@ -9,6 +9,7 @@ use crate::evaluation::{
     Application, ApplicationNumber, Correction, Corrections, EvaluationError, Labels, Measurement,
     Report, Roi, RoiNumber, RoiResult, RowRange, RowRangeError, evaluate,
 };
+use crate::figure::FigureError;
 use crate::saved::{ApplicationInput, SavedEvaluation, SavedEvaluations};
 use crate::settings::Settings;
 use crate::workbook::{ReadError, WriteError};
@@ -34,6 +35,7 @@ pub enum Failure {
     Read(ReadError),
     Evaluation(EvaluationError),
     Write(WriteError),
+    Figure(FigureError),
     WorkerStopped,
 }
 
@@ -45,6 +47,7 @@ impl Failure {
             Failure::Read(error) => present::read_error(error),
             Failure::Evaluation(error) => present::evaluation_error(error),
             Failure::Write(error) => present::write_error(error),
+            Failure::Figure(error) => present::figure_error(error),
             Failure::WorkerStopped => tr!("error.worker_stopped"),
         }
     }

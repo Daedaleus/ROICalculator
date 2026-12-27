@@ -8,8 +8,8 @@ use std::thread::JoinHandle;
 use eframe::egui;
 
 use super::state::Failure;
-use crate::evaluation::{Labels, Measurement, Report};
-use crate::workbook;
+use crate::evaluation::{Labels, Measurement, Report, Trace};
+use crate::{figure, workbook};
 
 pub enum Job {
     Load(PathBuf),
@@ -24,6 +24,11 @@ pub enum Job {
         report: Report,
         labels: Labels,
         input: PathBuf,
+        output: PathBuf,
+    },
+    /// Saves an image of the mean signal.
+    Figure {
+        trace: Trace,
         output: PathBuf,
     },
 }
@@ -111,6 +116,10 @@ fn run(job: Job) -> Message {
         } => {
             let written = workbook::append_report(&report, &labels, &input, &output);
             Message::Exported(written.map(|()| output).map_err(Failure::Write))
+        }
+        Job::Figure { trace, output } => {
+            let written = figure::save(&trace, &output);
+            Message::Exported(written.map(|()| output).map_err(Failure::Figure))
         }
     }
 }

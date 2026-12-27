@@ -23,9 +23,10 @@ use std::path::PathBuf;
 use eframe::egui;
 use native_dialog::DialogBuilder;
 
+use crate::evaluation::Trace;
 use crate::saved::SavedEvaluations;
 use crate::settings::Settings;
-use crate::workbook;
+use crate::{figure, workbook};
 use crate::{i18n, tr};
 use molecules::RoiChange;
 use organisms::Action;
@@ -39,6 +40,7 @@ const SETTINGS_KEY: &str = "settings";
 const EVALUATIONS_KEY: &str = "evaluations";
 /// Added to the name of the measurement table.
 const EXPORT_SUFFIX: &str = "-results";
+const FIGURE_SUFFIX: &str = "-graph";
 const SCREENSHOT_STORAGE: &str = "roicalc-screenshot.ron";
 const ICON: &[u8] = include_bytes!("../../assets/icon.png");
 
@@ -135,6 +137,7 @@ impl RoiCalculator {
             Action::Evaluate => self.state.evaluate(),
             Action::Export => self.export(),
             Action::Append => self.append(),
+            Action::SaveFigure => self.save_figure(),
         }
     }
 
@@ -198,6 +201,30 @@ impl RoiCalculator {
                 input,
                 output,
             }),
+            Ok(None) => {}
+            Err(error) => self.state.fail(Failure::Dialog(error)),
+        }
+    }
+
+    fn save_figure(&mut self) {
+        let (Some(loaded), Some(report)) = (self.state.loaded(), self.state.report()) else {
+            return;
+        };
+        let Some(trace) = Trace::new(&loaded.measurement, report) else {
+            return;
+        };
+        let name = loaded.file.file_stem().unwrap_or_default();
+        let name = name.to_string_lossy();
+        let file_name = format!("{name}{FIGURE_SUFFIX}.{}", figure::PNG_EXTENSION);
+        let choice = DialogBuilder::file()
+            .set_title(tr!("results.figure"))
+            .set_filename(file_name)
+            .add_filter(tr!("file.png"), [figure::PNG_EXTENSION])
+            .add_filter(tr!("file.svg"), [figure::SVG_EXTENSION])
+            .save_single_file()
+            .show();
+        match choice {
+            Ok(Some(output)) => self.submit(Job::Figure { trace, output }),
             Ok(None) => {}
             Err(error) => self.state.fail(Failure::Dialog(error)),
         }

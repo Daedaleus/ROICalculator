@@ -16,7 +16,7 @@ use std::ops::RangeInclusive;
 
 use rust_xlsxwriter::utility::row_col_to_cell;
 
-use crate::evaluation::{Application, Correction, Labels, Report};
+use crate::evaluation::{Correction, Labels, Report};
 
 pub const RESULTS_SHEET: &str = "Results";
 pub const APPLICATIONS_SHEET: &str = "Applications";
@@ -117,7 +117,7 @@ pub fn result_headings(report: &Report) -> Vec<Cell> {
     ];
     for (index, application) in report.applications.iter().enumerate() {
         let columns = application_columns(index);
-        let title = application_title(&application.application);
+        let title = application.application.title();
         cells.push(text(0, *columns.start(), title, Look::Heading));
         let headers = columns.zip(RESULT_HEADERS);
         cells.extend(headers.map(|(column, header)| text(1, column, header, Look::Heading)));
@@ -200,7 +200,7 @@ pub fn application_rows(
         row += 1;
         let rows = result.application.rows;
         let base_column = *application_columns(index).start();
-        let title = application_title(&result.application);
+        let title = result.application.title();
         cells.push(text(row, 0, title, Look::Plain));
         cells.push(number(row, 1, rows.start() as f64, Look::Plain));
         cells.push(number(row, 2, rows.end() as f64, Look::Plain));
@@ -230,7 +230,7 @@ pub fn application_rows(
     }
     for (application, roi, result) in report.corrected() {
         row += 1;
-        cells.push(text(row, 0, application_title(application), Look::Plain));
+        cells.push(text(row, 0, application.title(), Look::Plain));
         cells.push(number(row, 1, roi.0 as f64, Look::Plain));
         cells.push(match result.correction {
             Some(Correction::Peak(peak_row)) => number(row, 2, peak_row as f64, Look::Plain),
@@ -243,15 +243,8 @@ pub fn application_rows(
 pub fn application_titles(report: &Report) -> Vec<String> {
     let applications = report.applications.iter();
     applications
-        .map(|report| application_title(&report.application))
+        .map(|report| report.application.title())
         .collect()
-}
-
-fn application_title(application: &Application) -> String {
-    match application.name.trim() {
-        "" => format!("Application {}", application.number.0),
-        name => name.to_owned(),
-    }
 }
 
 fn row_span(rows: &RangeInclusive<usize>) -> String {
