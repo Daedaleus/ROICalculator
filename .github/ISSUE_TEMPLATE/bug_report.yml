@@ -33,7 +33,7 @@ body:
     attributes:
       label: Version
       description: Shown in the window title, or the commit if you built it yourself.
-      placeholder: 0.4.0
+      placeholder: 0.4.1
     validations:
       required: true
   - type: dropdown
