@@ -92,6 +92,9 @@ error.no_included_rois:
 error.no_rois:
   de: "Die Datei enthält keine ROIs. Erwartet werden Werte ab Spalte C und Zeile 2."
   en: "The file contains no ROIs. Values are expected from column C and row 2."
+error.no_signal:
+  de: "Diese ROI hat im Bereich der ersten Applikation keine vollständigen Werte."
+  en: "This ROI has no complete values in the range of the first application."
 error.other_columns:
   de: "Die Datei passt nicht: Sie muss mit diesem Programm exportiert sein und dieselben Applikationen mit denselben Namen haben."
   en: "The file does not fit: it has to be exported by this program and have the same applications with the same names."
@@ -101,6 +104,9 @@ error.overwrites_input:
 error.read_file:
   de: "Die Datei konnte nicht gelesen werden: %{cause}"
   en: "Could not read the file: %{cause}"
+error.scale_bar_size:
+  de: "Der Maßstabsbalken ist größer als der Graf. Bitte kleinere Werte wählen."
+  en: "The scale bar is larger than the graph. Please choose smaller values."
 error.unknown_image_format:
   de: "Das Bild muss auf .png oder .svg enden."
   en: "The image has to end with .png or .svg."
@@ -113,6 +119,30 @@ error.write_file:
 error.zero_baseline:
   de: "Die Base ist 0, damit lässt sich keine Amplitude berechnen."
   en: "The base is 0, no amplitude can be calculated."
+figure.axes:
+  de: "Achsen"
+  en: "Axes"
+figure.mean:
+  de: "Mittelwert"
+  en: "Mean"
+figure.mean_help:
+  de: "Mittelwert ± SEM der ausgewerteten ROIs, bezogen auf die Base der ersten Applikation."
+  en: "Mean ± SEM of the evaluated ROIs, relative to the base of the first application."
+figure.save:
+  de: "Graf als Bild speichern"
+  en: "Save graph as image"
+figure.scale_bar:
+  de: "Maßstabsbalken"
+  en: "Scale bar"
+figure.single:
+  de: "Einzelne ROI"
+  en: "Single ROI"
+figure.single_help:
+  de: "Die oben hervorgehobene ROI, bezogen auf ihre Base der ersten Applikation."
+  en: "The ROI highlighted above, relative to its base of the first application."
+figure.title:
+  de: "Graf als Bild speichern:"
+  en: "Save graph as image:"
 file.excel:
   de: "Excel-Datei"
   en: "Excel file"
@@ -191,12 +221,6 @@ results.export:
 results.exported:
   de: "Gespeichert: %{file}"
   en: "Saved: %{file}"
-results.figure:
-  de: "Graf als Bild speichern"
-  en: "Save graph as image"
-results.figure_help:
-  de: "Mittelwert ± SEM der ausgewerteten ROIs, bezogen auf die Base der ersten Applikation."
-  en: "Mean ± SEM of the evaluated ROIs, relative to the base of the first application."
 results.no_response:
   de: "%{application}: keine Reaktion, Base %{baseline}"
   en: "%{application}: no response, base %{baseline}"

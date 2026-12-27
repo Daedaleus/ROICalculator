@@ -7,6 +7,7 @@ use super::{atoms, theme};
 use crate::evaluation::{Application, ApplicationNumber, Correction, Labels, RoiNumber, RoiResult};
 use crate::i18n::{Language, Locale};
 use crate::saved::ApplicationInput;
+use crate::settings::FigureSettings;
 use crate::{present, tr};
 
 /// Choice of the interface language; returns the new one after a change.
@@ -170,4 +171,62 @@ pub fn focus_choice(ui: &mut Ui, loaded: &Loaded) -> Option<Focus> {
         }
     });
     choice
+}
+
+pub enum FigureChange {
+    Settings(FigureSettings),
+    /// Of the focused ROI, or of the mean.
+    Save(Option<RoiNumber>),
+}
+
+/// Look of the image and buttons to save it.
+pub fn figure(
+    ui: &mut Ui,
+    current: FigureSettings,
+    focused: Option<RoiNumber>,
+) -> Option<FigureChange> {
+    let mut settings = current;
+    let mut save = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(tr!("figure.title"));
+        if ui
+            .button(tr!("figure.mean"))
+            .on_hover_text(tr!("figure.mean_help"))
+            .clicked()
+        {
+            save = Some(FigureChange::Save(None));
+        }
+        let single = match focused {
+            Some(roi) => tr!("chart.roi", roi = roi.0),
+            None => tr!("figure.single"),
+        };
+        if ui
+            .add_enabled(focused.is_some(), Button::new(single))
+            .on_hover_text(tr!("figure.single_help"))
+            .on_disabled_hover_text(tr!("figure.single_help"))
+            .clicked()
+        {
+            save = Some(FigureChange::Save(focused));
+        }
+        ui.checkbox(&mut settings.axes, tr!("figure.axes"));
+        ui.checkbox(&mut settings.scale_bar, tr!("figure.scale_bar"));
+        ui.add_enabled_ui(settings.scale_bar, |ui| {
+            let scale = &mut settings.scale;
+            ui.add(
+                DragValue::new(&mut scale.minutes)
+                    .range(0.1..=120.0)
+                    .speed(0.1)
+                    .max_decimals(1)
+                    .suffix(" min"),
+            );
+            ui.add(
+                DragValue::new(&mut scale.percent)
+                    .range(1.0..=1000.0)
+                    .speed(1.0)
+                    .max_decimals(0)
+                    .suffix(" %"),
+            );
+        });
+    });
+    save.or((settings != current).then_some(FigureChange::Settings(settings)))
 }

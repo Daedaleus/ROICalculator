@@ -9,7 +9,8 @@ use eframe::egui;
 
 use super::state::Failure;
 use crate::evaluation::{Labels, Measurement, Report, Trace};
-use crate::{figure, workbook};
+use crate::figure::{self, Style};
+use crate::workbook;
 
 pub enum Job {
     Load(PathBuf),
@@ -26,9 +27,10 @@ pub enum Job {
         input: PathBuf,
         output: PathBuf,
     },
-    /// Saves an image of the mean signal.
+    /// Saves an image of a signal.
     Figure {
         trace: Trace,
+        style: Style,
         output: PathBuf,
     },
 }
@@ -117,8 +119,12 @@ fn run(job: Job) -> Message {
             let written = workbook::append_report(&report, &labels, &input, &output);
             Message::Exported(written.map(|()| output).map_err(Failure::Write))
         }
-        Job::Figure { trace, output } => {
-            let written = figure::save(&trace, &output);
+        Job::Figure {
+            trace,
+            style,
+            output,
+        } => {
+            let written = figure::save(&trace, style, &output);
             Message::Exported(written.map(|()| output).map_err(Failure::Figure))
         }
     }

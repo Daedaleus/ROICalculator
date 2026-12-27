@@ -23,7 +23,7 @@ use std::path::PathBuf;
 use eframe::egui;
 use native_dialog::DialogBuilder;
 
-use crate::evaluation::Trace;
+use crate::evaluation::{RoiNumber, Trace};
 use crate::saved::SavedEvaluations;
 use crate::settings::Settings;
 use crate::{figure, workbook};
@@ -137,7 +137,8 @@ impl RoiCalculator {
             Action::Evaluate => self.state.evaluate(),
             Action::Export => self.export(),
             Action::Append => self.append(),
-            Action::SaveFigure => self.save_figure(),
+            Action::SetFigure(figure) => self.settings.figure = figure,
+            Action::SaveFigure(roi) => self.save_figure(roi),
         }
     }
 
@@ -206,25 +207,36 @@ impl RoiCalculator {
         }
     }
 
-    fn save_figure(&mut self) {
+    fn save_figure(&mut self, roi: Option<RoiNumber>) {
         let (Some(loaded), Some(report)) = (self.state.loaded(), self.state.report()) else {
             return;
         };
-        let Some(trace) = Trace::new(&loaded.measurement, report) else {
+        let trace = match roi {
+            Some(roi) => Trace::single(&loaded.measurement, report, roi),
+            None => Trace::mean(&loaded.measurement, report),
+        };
+        let Some(trace) = trace else {
+            self.state.fail(Failure::NoSignal);
             return;
         };
         let name = loaded.file.file_stem().unwrap_or_default();
         let name = name.to_string_lossy();
-        let file_name = format!("{name}{FIGURE_SUFFIX}.{}", figure::PNG_EXTENSION);
+        let part = roi.map_or_else(|| FIGURE_SUFFIX.to_owned(), |roi| format!("-roi-{}", roi.0));
+        let file_name = format!("{name}{part}.{}", figure::PNG_EXTENSION);
+        let style = self.settings.figure.style();
         let choice = DialogBuilder::file()
-            .set_title(tr!("results.figure"))
+            .set_title(tr!("figure.save"))
             .set_filename(file_name)
             .add_filter(tr!("file.png"), [figure::PNG_EXTENSION])
             .add_filter(tr!("file.svg"), [figure::SVG_EXTENSION])
             .save_single_file()
             .show();
         match choice {
-            Ok(Some(output)) => self.submit(Job::Figure { trace, output }),
+            Ok(Some(output)) => self.submit(Job::Figure {
+                trace,
+                style,
+                output,
+            }),
             Ok(None) => {}
             Err(error) => self.state.fail(Failure::Dialog(error)),
         }
@@ -264,7 +276,7 @@ impl eframe::App for RoiCalculator {
                         .add_enabled_ui(!self.state.is_busy(), |ui| {
                             let form =
                                 organisms::form(ui, &mut self.state, self.settings.response_limit);
-                            form.or(organisms::results(ui, &self.state))
+                            form.or(organisms::results(ui, &self.state, self.settings.figure))
                         })
                         .inner;
                     action = header.or(page);

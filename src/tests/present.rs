@@ -84,6 +84,7 @@ fn file_errors() {
     assert!(write_error(&WriteError::OverwritesInput).contains("nicht überschreiben"));
     assert!(write_error(&WriteError::Io(cause())).contains("disk full"));
     assert!(figure_error(&FigureError::UnknownFormat).contains(".svg"));
+    assert!(figure_error(&FigureError::ScaleBarSize).contains("Maßstabsbalken"));
     assert!(figure_error(&FigureError::Draw("no size".into())).contains("no size"));
     assert!(figure_error(&FigureError::Io(cause())).contains("disk full"));
     let excel = rust_xlsxwriter::XlsxError::ParameterError("bad".into());

@@ -1,6 +1,6 @@
-//! Mean signal of all evaluated ROIs over the whole recording.
+//! Signal over the whole recording: mean of all evaluated ROIs or a single one.
 
-use super::{ApplicationReport, FIRST_ROW, Measurement, Report, Roi, Statistics};
+use super::{ApplicationReport, FIRST_ROW, Measurement, Report, Roi, RoiNumber, Statistics};
 
 /// Rise above the baseline of the first application in percent (ΔF/F₀), so
 /// that bright and dark cells count the same.
@@ -12,6 +12,8 @@ pub struct Trace {
     pub spans: Vec<TraceSpan>,
     /// Number of ROIs.
     pub rois: usize,
+    /// Set if the user chose this ROI.
+    pub single: Option<RoiNumber>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -41,10 +43,28 @@ pub struct TraceSpan {
 }
 
 impl Trace {
-    /// `report` has to belong to the measurement. `None` without applications.
-    pub fn new(measurement: &Measurement, report: &Report) -> Option<Self> {
+    /// Mean of the evaluated ROIs. `report` has to belong to the measurement;
+    /// `None` without applications.
+    pub fn mean(measurement: &Measurement, report: &Report) -> Option<Self> {
         let first = report.applications.first()?;
         let rois = normalized_rois(measurement, report, first);
+        Some(Self::new(measurement, report, &rois))
+    }
+
+    /// One ROI as an example, also one that was left out. `None` if it cannot
+    /// be evaluated for the first application.
+    pub fn single(measurement: &Measurement, report: &Report, number: RoiNumber) -> Option<Self> {
+        let first = report.applications.first()?;
+        let roi = measurement.rois.iter().find(|roi| roi.number == number)?;
+        let result = roi.evaluate(first.application.rows, &measurement.times);
+        let rois = [(roi, result.ok()?.baseline)];
+        Some(Self {
+            single: Some(number),
+            ..Self::new(measurement, report, &rois)
+        })
+    }
+
+    fn new(measurement: &Measurement, report: &Report, rois: &[(&Roi, f64)]) -> Self {
         let last_row = measurement.last_row();
         let start = measurement.times.at(FIRST_ROW);
         let seconds = |row| Some(measurement.times.at(row)? - start?);
@@ -55,7 +75,7 @@ impl Trace {
         };
 
         let mut values = vec![Vec::new(); last_row + 1];
-        for (roi, baseline) in &rois {
+        for (roi, baseline) in rois {
             for (row, value) in roi.points() {
                 values[row].push(100.0 * (value - baseline) / baseline);
             }
@@ -74,7 +94,7 @@ impl Trace {
             start: position(report.application.rows.start()),
             end: position(report.application.rows.end()),
         });
-        Some(Self {
+        Self {
             points: points.collect(),
             axis: if complete {
                 TraceAxis::Seconds
@@ -83,7 +103,8 @@ impl Trace {
             },
             spans: spans.collect(),
             rois: rois.len(),
-        })
+            single: None,
+        }
     }
 }
 

@@ -1,8 +1,10 @@
-//! Drawing of the mean with its standard error, the applications as bars above.
+//! Drawing of the signal, for a mean with its standard error, and the
+//! applications as bars above.
 
 use std::fmt::Write;
 use std::ops::RangeInclusive;
 
+use super::{FigureError, Style, scale_bar};
 use crate::evaluation::{Trace, TraceAxis, TracePoint, TraceSpan};
 
 const WIDTH: f64 = 900.0;
@@ -17,7 +19,7 @@ const BAR_HEIGHT: f64 = 30.0;
 /// 180 mm for the whole width.
 const MILLIMETRES: f64 = 0.2;
 /// 9 pt in the printed size.
-const FONT_SIZE: f64 = 16.0;
+pub const FONT_SIZE: f64 = 16.0;
 /// Rough width of a letter, to keep names apart.
 const LETTER_WIDTH: f64 = 0.6 * FONT_SIZE;
 const TICK: f64 = 6.0;
@@ -25,85 +27,141 @@ const TICK_COUNT: f64 = 6.0;
 const LINE_COLOR: &str = "#2a78d6";
 
 /// Straight mapping of values to the drawing.
-struct Scale {
+pub struct Scale {
     values: RangeInclusive<f64>,
     from: f64,
     to: f64,
 }
 
 impl Scale {
-    fn at(&self, value: f64) -> f64 {
-        let (start, end) = (self.values.start(), self.values.end());
-        self.from + (value - start) / (end - start) * (self.to - self.from)
+    pub fn new(values: RangeInclusive<f64>, from: f64, to: f64) -> Self {
+        Self { values, from, to }
+    }
+
+    pub fn at(&self, value: f64) -> f64 {
+        self.from + (value - self.values.start()) * self.factor()
+    }
+
+    fn factor(&self) -> f64 {
+        (self.to - self.from) / (self.values.end() - self.values.start())
+    }
+
+    /// Length of a difference of values.
+    pub fn length(&self, difference: f64) -> f64 {
+        difference * self.factor().abs()
+    }
+
+    pub fn size(&self) -> f64 {
+        (self.to - self.from).abs()
+    }
+
+    pub fn start(&self) -> f64 {
+        self.from
+    }
+
+    pub fn end(&self) -> f64 {
+        self.to
     }
 }
 
-pub fn draw(trace: &Trace) -> String {
-    let bars = bars(&trace.spans, &x_scale(trace));
+pub fn draw(trace: &Trace, style: Style) -> Result<String, FigureError> {
+    let (left, below) = if style.axes {
+        (LEFT, BOTTOM)
+    } else {
+        (RIGHT, TOP)
+    };
+    let x = x_scale(trace, left);
+    let bars = bars(&trace.spans, &x);
     let levels = bars.iter().map(|bar| bar.level + 1).max().unwrap_or(0);
     let top = TOP + BAR_HEIGHT * levels as f64;
-    let bottom = top + PLOT_HEIGHT;
-    let height = bottom + BOTTOM;
-    let x = x_scale(trace);
-    let y = Scale {
-        values: value_range(&trace.points),
-        from: bottom,
-        to: top,
-    };
+    let y = Scale::new(value_range(&trace.points), top + PLOT_HEIGHT, top);
 
-    let mut svg = String::new();
-    let mut line = |text: String| {
-        svg.push_str(&text);
-        svg.push('\n');
+    // More height above the signal, if the scale bar needs it.
+    let scale_bar = match style.scale_bar {
+        Some(bar) => {
+            let layout = scale_bar::Layout::new(bar, trace, &x, &y)?;
+            let place = layout.place(&trace.points, &x, &y);
+            Some((layout, place))
+        }
+        None => None,
     };
-    line(format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{:.1}mm\" height=\"{:.1}mm\" \
-         viewBox=\"0 0 {WIDTH} {height}\" font-family=\"Arial, Helvetica, sans-serif\" \
-         font-size=\"{FONT_SIZE}\" fill=\"black\">",
-        WIDTH * MILLIMETRES,
-        height * MILLIMETRES
-    ));
-    line(format!(
-        "<rect width=\"{WIDTH}\" height=\"{height}\" fill=\"white\"/>"
-    ));
-    for bar in &bars {
-        let base = top - BAR_HEIGHT * bar.level as f64 - 8.0;
-        line(format!(
-            "<rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"4\"/>",
-            bar.start,
-            base - 4.0,
-            bar.end - bar.start
-        ));
-        line(text(bar.label, base - 9.0, "middle", &escaped(bar.name)));
-    }
+    let extra = scale_bar
+        .as_ref()
+        .map_or(0.0, |(layout, place)| layout.missing(*place));
+    let y = Scale::new(y.values, y.from + extra, y.to + extra);
+    let bottom = y.start();
+    let height = bottom + below;
 
-    line(format!(
+    let mut parts = vec![
+        format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{:.1}mm\" height=\"{:.1}mm\" \
+             viewBox=\"0 0 {WIDTH} {height:.2}\" font-family=\"Arial, Helvetica, sans-serif\" \
+             font-size=\"{FONT_SIZE}\" fill=\"black\">",
+            WIDTH * MILLIMETRES,
+            height * MILLIMETRES
+        ),
+        format!("<rect width=\"{WIDTH}\" height=\"{height:.2}\" fill=\"white\"/>"),
+    ];
+    parts.extend(bars.iter().flat_map(|bar| application(bar, top)));
+    parts.push(format!(
         "<path d=\"{}\" fill=\"{LINE_COLOR}\" fill-opacity=\"0.25\"/>",
         band(&trace.points, &x, &y)
     ));
-    line(format!(
-        "<path d=\"{}\" fill=\"none\" stroke=\"{LINE_COLOR}\" stroke-width=\"2\" \
+    // A single ROI has more noise.
+    let line_width = if trace.rois == 1 { 1.5 } else { 2.0 };
+    parts.push(format!(
+        "<path d=\"{}\" fill=\"none\" stroke=\"{LINE_COLOR}\" stroke-width=\"{line_width}\" \
          stroke-linejoin=\"round\"/>",
         mean_line(&trace.points, &x, &y)
     ));
+    if let Some((layout, place)) = &scale_bar {
+        parts.extend(layout.draw(*place, top));
+    }
+    if style.axes {
+        parts.extend(axes(trace, &x, &y, top, height));
+    } else if trace.rois > 1 {
+        let baseline = bottom + 0.5 * FONT_SIZE;
+        parts.push(text(WIDTH - RIGHT, baseline, "end", &legend(trace)));
+    }
+    parts.push("</svg>\n".to_owned());
+    Ok(parts.join("\n"))
+}
 
-    // Axes and ticks.
-    let mut axes = format!("M{LEFT} {top}V{bottom}H{}", WIDTH - RIGHT);
+/// Bar with the name above.
+fn application(bar: &Bar<'_>, top: f64) -> [String; 2] {
+    let base = top - BAR_HEIGHT * bar.level as f64 - 8.0;
+    let line = format!(
+        "<rect x=\"{:.2}\" y=\"{:.2}\" width=\"{:.2}\" height=\"4\"/>",
+        bar.start,
+        base - 4.0,
+        bar.end - bar.start
+    );
+    [
+        line,
+        text(bar.label, base - 9.0, "middle", &escaped(bar.name)),
+    ]
+}
+
+/// Both axes with ticks and titles. `top` may be above the values.
+fn axes(trace: &Trace, x: &Scale, y: &Scale, top: f64, height: f64) -> Vec<String> {
+    let bottom = y.start();
+    let mut parts = Vec::new();
+    let mut lines = format!("M{LEFT} {top}V{bottom:.2}H{}", WIDTH - RIGHT);
     let label_row = bottom + TICK + FONT_SIZE + 2.0;
     for (value, label) in ticks(&x.values) {
         let position = x.at(value);
         // Writing to a string never fails.
-        let _ = write!(axes, "M{position:.2} {bottom}v{TICK}");
-        line(text(position, label_row, "middle", &label));
+        let _ = write!(lines, "M{position:.2} {bottom:.2}v{TICK}");
+        parts.push(text(position, label_row, "middle", &label));
     }
     for (value, label) in ticks(&y.values) {
         let position = y.at(value);
-        let _ = write!(axes, "M{LEFT} {position:.2}h-{TICK}");
+        let _ = write!(lines, "M{LEFT} {position:.2}h-{TICK}");
         let baseline = position + 0.35 * FONT_SIZE;
-        line(text(LEFT - TICK - 4.0, baseline, "end", &label));
+        parts.push(text(LEFT - TICK - 4.0, baseline, "end", &label));
     }
-    line(format!(
-        "<path d=\"{axes}\" fill=\"none\" stroke=\"black\" stroke-width=\"1.5\"/>"
+    parts.push(format!(
+        "<path d=\"{lines}\" fill=\"none\" stroke=\"black\" stroke-width=\"1.5\"/>"
     ));
 
     let title = match trace.axis {
@@ -111,30 +169,26 @@ pub fn draw(trace: &Trace) -> String {
         TraceAxis::Rows => "Row of the table",
     };
     let title_row = height - 12.0;
-    line(text(
-        0.5 * (LEFT + WIDTH - RIGHT),
-        title_row,
-        "middle",
-        title,
-    ));
-    line(text(WIDTH - RIGHT, title_row, "end", &legend(trace)));
-    let middle = top + 0.5 * PLOT_HEIGHT;
-    line(format!(
-        "<text transform=\"translate(24 {middle}) rotate(-90)\" text-anchor=\"middle\">ΔF/F\
+    let center = 0.5 * (LEFT + WIDTH - RIGHT);
+    parts.push(text(center, title_row, "middle", title));
+    parts.push(text(WIDTH - RIGHT, title_row, "end", &legend(trace)));
+    let middle = 0.5 * (top + bottom);
+    parts.push(format!(
+        "<text transform=\"translate(24 {middle:.2}) rotate(-90)\" text-anchor=\"middle\">ΔF/F\
          <tspan font-size=\"11\" dy=\"4\">0</tspan><tspan dy=\"-4\"> (%)</tspan></text>"
     ));
-    svg.push_str("</svg>\n");
-    svg
+    parts
 }
 
 fn legend(trace: &Trace) -> String {
-    match trace.rois {
-        1 => "n = 1 cell".to_owned(),
-        count => format!("Mean ± SEM, n = {count} cells"),
+    match (trace.single, trace.rois) {
+        (Some(roi), _) => format!("ROI {}", roi.0),
+        (None, 1) => "n = 1 cell".to_owned(),
+        (None, count) => format!("Mean ± SEM, n = {count} cells"),
     }
 }
 
-fn text(x: f64, y: f64, anchor: &str, content: &str) -> String {
+pub fn text(x: f64, y: f64, anchor: &str, content: &str) -> String {
     format!("<text x=\"{x:.2}\" y=\"{y:.2}\" text-anchor=\"{anchor}\">{content}</text>")
 }
 
@@ -146,16 +200,13 @@ fn escaped(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-fn x_scale(trace: &Trace) -> Scale {
+fn x_scale(trace: &Trace, left: f64) -> Scale {
     let position = |point: Option<&TracePoint>| point.map_or(0.0, |point| point.position);
     let start = position(trace.points.first());
     let end = position(trace.points.last());
-    Scale {
-        // One single row would have no width.
-        values: start..=if end > start { end } else { start + 1.0 },
-        from: LEFT,
-        to: WIDTH - RIGHT,
-    }
+    // One single row would have no width.
+    let end = if end > start { end } else { start + 1.0 };
+    Scale::new(start..=end, left, WIDTH - RIGHT)
 }
 
 /// All values with their errors and 0, with some space.

@@ -46,7 +46,8 @@ fn loads_and_exports_in_the_background() {
 
     let output = directory.path().join("graph.svg");
     worker.submit(Job::Figure {
-        trace: Trace::new(&crate::testutil::measurement(), &report()).unwrap(),
+        trace: Trace::mean(&crate::testutil::measurement(), &report()).unwrap(),
+        style: crate::settings::FigureSettings::default().style(),
         output: output.clone(),
     });
     let Message::Exported(Ok(saved)) = worker.messages.recv_timeout(TIMEOUT).unwrap() else {

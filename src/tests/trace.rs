@@ -2,7 +2,7 @@ use super::*;
 use crate::testutil::{measurement, report};
 
 fn trace(measurement: &Measurement) -> Trace {
-    Trace::new(measurement, &report()).unwrap()
+    Trace::mean(measurement, &report()).unwrap()
 }
 
 #[test]
@@ -49,5 +49,14 @@ fn rows_replace_missing_times() {
 fn needs_an_application() {
     let mut report = report();
     report.applications.clear();
-    assert_eq!(Trace::new(&measurement(), &report), None);
+    assert_eq!(Trace::mean(&measurement(), &report), None);
+}
+
+#[test]
+fn a_single_roi_may_be_one_that_was_left_out() {
+    let trace = Trace::single(&measurement(), &report(), RoiNumber(2)).unwrap();
+    assert_eq!((trace.rois, trace.single), (1, Some(RoiNumber(2))));
+    let peak = trace.points.iter().find(|p| p.row == 47).unwrap();
+    assert_eq!((peak.mean, peak.error), (200.0, None));
+    assert_eq!(Trace::single(&measurement(), &report(), RoiNumber(9)), None);
 }

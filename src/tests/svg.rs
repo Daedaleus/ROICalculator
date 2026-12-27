@@ -1,8 +1,14 @@
 use super::*;
+use crate::evaluation::RoiNumber;
 use crate::testutil::{measurement, report};
 
+const AXES: Style = Style {
+    axes: true,
+    scale_bar: None,
+};
+
 fn trace() -> Trace {
-    Trace::new(&measurement(), &report()).unwrap()
+    Trace::mean(&measurement(), &report()).unwrap()
 }
 
 fn labels(values: RangeInclusive<f64>) -> Vec<String> {
@@ -21,7 +27,7 @@ fn ticks_are_round_numbers() {
 
 #[test]
 fn drawing_names_axes_and_applications() {
-    let svg = draw(&trace());
+    let svg = draw(&trace(), AXES).unwrap();
     for text in [
         "Time (s)",
         "Mean ± SEM, n = 2 cells",
@@ -33,7 +39,7 @@ fn drawing_names_axes_and_applications() {
     let mut trace = trace();
     trace.axis = TraceAxis::Rows;
     trace.rois = 1;
-    let svg = draw(&trace);
+    let svg = draw(&trace, AXES).unwrap();
     assert!(svg.contains("Row of the table") && svg.contains(">n = 1 cell<"));
 }
 
@@ -41,7 +47,11 @@ fn drawing_names_axes_and_applications() {
 fn names_are_escaped() {
     let mut trace = trace();
     trace.spans[0].name = "A < B & C\u{1}".into();
-    assert!(draw(&trace).contains(">A &lt; B &amp; C</text>"));
+    assert!(
+        draw(&trace, AXES)
+            .unwrap()
+            .contains(">A &lt; B &amp; C</text>")
+    );
 }
 
 #[test]
@@ -51,11 +61,7 @@ fn names_do_not_touch() {
         start,
         end,
     };
-    let scale = Scale {
-        values: 0.0..=100.0,
-        from: 0.0,
-        to: WIDTH,
-    };
+    let scale = Scale::new(0.0..=100.0, 0.0, WIDTH);
     let spans = [
         span("a very long name", 40.0, 42.0),
         span("another long name", 45.0, 47.0),
@@ -84,11 +90,7 @@ fn missing_rows_interrupt_the_lines() {
         point(4, Some(1.0)),
         point(5, None),
     ];
-    let scale = || Scale {
-        values: 0.0..=10.0,
-        from: 0.0,
-        to: 10.0,
-    };
+    let scale = || Scale::new(0.0..=10.0, 0.0, 10.0);
     assert_eq!(
         mean_line(&points, &scale(), &scale()),
         "M1.00 1.00L2.00 1.00M4.00 1.00L5.00 1.00"
@@ -103,4 +105,18 @@ fn missing_rows_interrupt_the_lines() {
 #[test]
 fn a_flat_signal_has_a_range() {
     assert_eq!(value_range(&[]), -1.0..=1.0);
+}
+
+#[test]
+fn axes_can_be_left_out() {
+    let style = Style {
+        axes: false,
+        ..AXES
+    };
+    let svg = draw(&trace(), style).unwrap();
+    assert!(!svg.contains("Time (s)") && !svg.contains("ΔF/F"));
+    assert!(svg.contains("Substance A") && svg.contains("n = 2 cells"));
+    let single = Trace::single(&measurement(), &report(), RoiNumber(1)).unwrap();
+    assert!(!draw(&single, style).unwrap().contains("ROI 1"));
+    assert!(draw(&single, AXES).unwrap().contains(">ROI 1<"));
 }

@@ -78,6 +78,7 @@ pub fn write_error(error: &WriteError) -> String {
 pub fn figure_error(error: &FigureError) -> String {
     match error {
         FigureError::UnknownFormat => tr!("error.unknown_image_format"),
+        FigureError::ScaleBarSize => tr!("error.scale_bar_size"),
         FigureError::Draw(cause) => tr!("error.write_file", cause = cause),
         FigureError::Io(cause) => tr!("error.write_file", cause = cause),
     }

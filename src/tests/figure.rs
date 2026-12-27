@@ -4,8 +4,12 @@ use crate::testutil::{measurement, report};
 fn saved(name: &str) -> Result<Vec<u8>, FigureError> {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join(name);
-    let trace = Trace::new(&measurement(), &report()).unwrap();
-    save(&trace, &path)?;
+    let trace = Trace::mean(&measurement(), &report()).unwrap();
+    let style = Style {
+        axes: true,
+        scale_bar: None,
+    };
+    save(&trace, style, &path)?;
     Ok(std::fs::read(path).unwrap())
 }
 
