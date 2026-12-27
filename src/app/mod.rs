@@ -105,7 +105,7 @@ impl RoiCalculator {
     fn choose_input(&mut self) {
         let choice = DialogBuilder::file()
             .set_title(tr!("file.load"))
-            .add_filter(tr!("file.excel"), [workbook::EXTENSION])
+            .add_filter(tr!("file.excel"), workbook::INPUT_EXTENSIONS)
             .open_single_file()
             .show();
         match choice {
@@ -137,7 +137,7 @@ impl RoiCalculator {
         let choice = DialogBuilder::file()
             .set_title(tr!("results.export"))
             .set_filename(DEFAULT_EXPORT_NAME)
-            .add_filter(tr!("file.excel"), [workbook::EXTENSION])
+            .add_filter(tr!("file.excel"), [workbook::EXPORT_EXTENSION])
             .save_single_file()
             .show();
         match choice {

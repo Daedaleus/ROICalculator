@@ -1,10 +1,14 @@
-//! Excel files: `read` loads the measurement table, `write` saves the results.
+//! Excel files: `read` loads the measurement table (`biff2`: very old files),
+//! `write` saves the results.
 
+mod biff2;
 mod read;
 mod write;
 
 pub use read::{ReadError, read_rois};
 pub use write::{WriteError, write_report};
 
-/// File extension of the supported Excel format.
-pub const EXTENSION: &str = "xlsx";
+/// File extensions of the measurement tables.
+pub const INPUT_EXTENSIONS: [&str; 2] = ["xls", "xlsx"];
+/// File extension of the exported results.
+pub const EXPORT_EXTENSION: &str = "xlsx";

@@ -29,7 +29,7 @@ point inwards: `app` > `workbook` > `evaluation`.
 | Module | Purpose |
 |---|---|
 | `evaluation/` | Domain logic without files or interface: `frames` (range of an application), `roi` (baseline, peak, amplitude), `report` (all ROIs and applications) |
-| `workbook/` | Excel: `read` (measurement table), `write` (results) |
+| `workbook/` | Excel: `read` (measurement table), `biff2` (Excel 2 files, which calamine cannot read), `write` (results) |
 | `present` | Display texts for results and errors |
 | `settings`, `i18n` | Stored settings (versioned), languages and `tr!` |
 | `app/` | Interface after Atomic Design: `theme` (tokens), `atoms`, `molecules`, `organisms`; `state`, `worker` (background thread), `screenshot`. egui only here |

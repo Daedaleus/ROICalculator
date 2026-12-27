@@ -15,7 +15,8 @@ system, changeable in the window).
 
 ## Usage
 
-1. *Load file*: choose the Excel table (`.xlsx`).
+1. *Load file*: choose the Excel table (`.xls` or `.xlsx`, also the very old
+   Excel 2 format).
 2. Set the number of applications and enter start and end frame of each.
 3. *Evaluate* shows the mean amplitude per application.
 4. *Export* saves all results.
@@ -26,10 +27,10 @@ The sheet `Input` is read, or the first sheet if there is none with this name.
 
 | Part | Content |
 |---|---|
-| Column A | Time (not evaluated) |
-| Column B | Not used |
+| Column A | Labels (not evaluated) |
+| Column B | Time (not evaluated) |
 | Column C and following | One ROI per column |
-| Rows 1–4 | Headings, not evaluated |
+| Rows 1–4 | Not evaluated |
 | Row 5 and following | One frame per row, counted from 0 |
 
 ### Calculation

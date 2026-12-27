@@ -1,5 +1,5 @@
 use super::*;
-use crate::testutil::{roi, values, write_table};
+use crate::testutil::{biff2_cell, biff2_file, roi, values, write_table};
 
 fn read_written(sheet: &str, rois: &[Vec<f64>]) -> Result<Vec<Roi>, ReadError> {
     let directory = tempfile::tempdir().unwrap();
@@ -49,7 +49,25 @@ fn positions_do_not_depend_on_the_first_used_cell() {
 fn missing_or_damaged_file_is_an_error() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("table.xlsx");
-    assert!(matches!(read_rois(&path), Err(ReadError::Excel(_))));
+    assert!(matches!(read_rois(&path), Err(ReadError::Io(_))));
     std::fs::write(&path, "no Excel file").unwrap();
     assert!(matches!(read_rois(&path), Err(ReadError::Excel(_))));
+}
+
+#[test]
+fn reads_very_old_xls_files() {
+    const NUMBER: u16 = 0x0003;
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("table.xls");
+    // Row 4 still belongs to the skipped rows.
+    let cells = [(3, 9.0), (4, 1.0), (5, 2.0)]
+        .map(|(row, value): (u16, f64)| biff2_cell(NUMBER, row, 2, &value.to_le_bytes()));
+    let mut content = biff2_file(&cells);
+    std::fs::write(&path, &content).unwrap();
+    assert_eq!(read_rois(&path).unwrap(), [roi(&[1.0, 2.0])]);
+
+    content.pop();
+    std::fs::write(&path, &content).unwrap();
+    let error = read_rois(&path).unwrap_err();
+    assert!(crate::present::read_error(&error).contains("damaged"));
 }
