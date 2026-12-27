@@ -12,6 +12,7 @@ struct Page {
     ctx: Context,
     chart: Chart,
     rows: RowRange,
+    placing: Option<ApplicationNumber>,
     time: f64,
 }
 
@@ -21,6 +22,7 @@ impl Page {
             ctx: Context::default(),
             chart: Chart::new(&measurement(), &BTreeSet::new()),
             rows: rows(60, 80),
+            placing: None,
             time: 0.0,
         };
         // Sizes are known after the first frames.
@@ -41,7 +43,9 @@ impl Page {
         let mut event = None;
         let output = self.ctx.run_ui(input, |ui| {
             let applications = [(APPLICATION, self.rows)];
-            event = self.chart.show(ui, &applications, LAST_ROW, None);
+            event = self
+                .chart
+                .show(ui, &applications, LAST_ROW, None, self.placing);
         });
         let cursor = output.platform_output.cursor_icon;
         output.drop_without_applying_deltas();
@@ -52,13 +56,14 @@ impl Page {
         self.frame(vec![Event::PointerMoved(Pos2::new(x, 100.0))])
     }
 
-    fn button(&mut self, x: f32, pressed: bool) {
+    fn button(&mut self, x: f32, pressed: bool) -> Option<ChartEvent> {
         self.frame(vec![Event::PointerButton {
             pos: Pos2::new(x, 100.0),
             button: PointerButton::Primary,
             pressed,
             modifiers: Modifiers::default(),
-        }]);
+        }])
+        .0
     }
 
     /// Positions at which an edge can be taken, without those next to them.
@@ -112,6 +117,44 @@ fn dragging_elsewhere_changes_nothing() {
     let mut page = Page::new();
     let start = page.grips()[0];
     assert_eq!(page.drag(start - 100.0, start - 50.0), None);
+    // The view must not move with the pointer.
+    assert_eq!(page.grips()[0], start);
+}
+
+#[test]
+fn a_new_range_is_dragged_in_one_go() {
+    let mut page = Page::new();
+    let grips = page.grips();
+    let (start, row_width) = (grips[0], (grips[1] - grips[0]) / 21.0);
+    page.placing = Some(APPLICATION);
+
+    // Over the old edge, which must not be taken.
+    let (from, to) = (start - 10.0 * row_width, start + 5.0 * row_width);
+    page.point(from);
+    page.button(from, true);
+    page.point(start);
+    let (event, cursor) = page.point(to);
+    let Some(ChartEvent::Rows(APPLICATION, dragged)) = event else {
+        panic!("new range expected: {event:?}");
+    };
+    assert!((49..=51).contains(&dragged.start()), "{dragged:?}");
+    assert!((64..=66).contains(&dragged.end()), "{dragged:?}");
+    assert_eq!(cursor, CursorIcon::Crosshair);
+    assert_eq!(page.button(to, false), Some(ChartEvent::PlacingEnded));
+}
+
+#[test]
+fn a_click_sets_a_range_of_usual_length() {
+    let mut page = Page::new();
+    let start = page.grips()[0];
+    page.placing = Some(APPLICATION);
+    page.point(start);
+    page.button(start, true);
+    let Some(ChartEvent::Placed(rows)) = page.button(start, false) else {
+        panic!("new range expected");
+    };
+    assert!((59..=61).contains(&rows.start()), "{rows:?}");
+    assert_eq!(rows.end(), LAST_ROW, "limited by the table");
 }
 
 #[test]

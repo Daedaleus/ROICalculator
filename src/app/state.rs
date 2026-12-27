@@ -6,17 +6,14 @@ use std::path::PathBuf;
 use super::chart::Chart;
 use super::worker::Message;
 use crate::evaluation::{
-    Application, ApplicationNumber, BASELINE_ROWS, Correction, Corrections, EvaluationError,
-    Measurement, Report, Roi, RoiNumber, RoiResult, RowRange, RowRangeError, evaluate,
+    Application, ApplicationNumber, Correction, Corrections, EvaluationError, Measurement, Report,
+    Roi, RoiNumber, RoiResult, RowRange, RowRangeError, evaluate,
 };
 use crate::saved::{ApplicationInput, SavedEvaluation, SavedEvaluations};
 use crate::workbook::{ReadError, WriteError};
 use crate::{present, tr};
 
 pub const MAX_APPLICATIONS: usize = 20;
-
-/// Rows of an application placed in the chart, to be adjusted there.
-const PLACED_ROWS: usize = 60;
 
 fn application(
     input: &ApplicationInput,
@@ -125,6 +122,8 @@ pub struct State {
     failure: Option<Failure>,
     busy: bool,
     saved: SavedEvaluations,
+    /// Application whose rows are being set in the chart.
+    placing: Option<ApplicationNumber>,
 }
 
 impl Default for State {
@@ -137,6 +136,7 @@ impl Default for State {
             failure: None,
             busy: false,
             saved: SavedEvaluations::default(),
+            placing: None,
         }
     }
 }
@@ -206,6 +206,7 @@ impl State {
     /// Starts the evaluation of the loaded table from the beginning.
     pub fn start_over(&mut self) {
         self.inputs = vec![ApplicationInput::default()];
+        self.placing = None;
         if let Some(loaded) = &mut self.loaded {
             loaded.corrections = Corrections::default();
             loaded.restored = false;
@@ -215,6 +216,7 @@ impl State {
 
     pub fn set_application_count(&mut self, count: usize) {
         self.inputs.resize(count, ApplicationInput::default());
+        self.placing = None;
         if let Some(loaded) = &mut self.loaded {
             loaded.corrections.truncate(ApplicationNumber(count));
         }
@@ -264,19 +266,19 @@ impl State {
         self.discard_results();
     }
 
-    /// Gives an application rows after all others, to be adjusted in the
-    /// chart.
-    pub fn place(&mut self, application: ApplicationNumber) {
-        let Some(loaded) = &self.loaded else {
-            return;
-        };
-        let last_row = loaded.measurement.last_row();
-        let after = self.valid_rows().map(|(_, rows)| rows.end()).max();
-        let start = after.map_or(RowRange::MIN_START, |row| row + BASELINE_ROWS + 1);
-        let start = start.min(last_row.saturating_sub(PLACED_ROWS));
-        let start = start.max(RowRange::MIN_START);
-        // Fails only if the table is too short for any application.
-        if let Ok(rows) = RowRange::new(start, last_row.min(start + PLACED_ROWS)) {
+    /// The next click or drag in the chart sets the rows of the application;
+    /// choosing the same one again cancels this.
+    pub fn choose_placing(&mut self, application: ApplicationNumber) {
+        self.placing = (self.placing != Some(application)).then_some(application);
+    }
+
+    pub fn placing(&self) -> Option<ApplicationNumber> {
+        self.placing
+    }
+
+    /// `None` keeps the rows already set while dragging.
+    pub fn finish_placing(&mut self, rows: Option<RowRange>) {
+        if let (Some(application), Some(rows)) = (self.placing.take(), rows) {
             self.set_rows(application, rows);
         }
     }
@@ -374,6 +376,7 @@ impl State {
             Message::Loaded(Ok((file, measurement))) => {
                 self.discard_results();
                 self.remember();
+                self.placing = None;
                 let saved = self.saved.get(measurement.fingerprint()).cloned();
                 // Without saved ones the inputs stay: measurements in a row
                 // often have the same applications.

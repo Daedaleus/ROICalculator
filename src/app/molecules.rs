@@ -1,6 +1,6 @@
 //! Combinations of a few atoms with one task.
 
-use eframe::egui::{ComboBox, Ui};
+use eframe::egui::{Button, ComboBox, Ui};
 
 use super::state::{Focus, Loaded};
 use super::{atoms, theme};
@@ -32,25 +32,27 @@ fn language_name(language: Language) -> String {
 
 pub enum ApplicationChange {
     Edited,
-    /// Rows should be set in the chart.
+    /// Rows should be set in the chart, or no longer.
     Place,
 }
 
-/// Name, start and end of one application. Without rows they can be placed in
-/// the chart, if there is one.
+/// Name, start and end of one application. `placing` tells whether its rows are
+/// being set in the chart; `None` without a chart.
 pub fn application(
     ui: &mut Ui,
     number: ApplicationNumber,
     input: &mut ApplicationInput,
-    has_chart: bool,
+    placing: Option<bool>,
 ) -> Option<ApplicationChange> {
     let name_label = tr!("input.name", application = number.0);
     let name = atoms::text_input(ui, name_label, &mut input.name, theme::NAME_INPUT_WIDTH);
     let row_width = theme::ROW_INPUT_WIDTH;
     let start = atoms::text_input(ui, tr!("input.start"), &mut input.start, row_width);
     let end = atoms::text_input(ui, tr!("input.end"), &mut input.end, row_width);
-    let without_rows = input.start.is_empty() && input.end.is_empty();
-    let place = has_chart && without_rows && ui.button(tr!("input.place")).clicked();
+    let place = placing.is_some_and(|active| {
+        let button = Button::new(tr!("input.place")).selected(active);
+        ui.add(button).clicked()
+    });
     ui.end_row();
     if place {
         Some(ApplicationChange::Place)

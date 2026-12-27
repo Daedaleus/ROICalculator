@@ -181,25 +181,27 @@ fn corrections_apply_to_the_focused_roi() {
 }
 
 #[test]
-fn applications_are_placed_after_the_others() {
-    let rows_of = |state: &State, number| {
-        let mut rows = state.valid_rows();
-        let found = rows.find(|(n, _)| *n == ApplicationNumber(number));
-        found.map(|(_, rows)| (rows.start(), rows.end()))
-    };
+fn rows_are_set_in_the_chart_once_per_choice() {
+    let (first, second) = (ApplicationNumber(1), ApplicationNumber(2));
     let mut state = example::state();
-    state.set_application_count(4);
-    // The baseline starts after the application before.
-    state.place(ApplicationNumber(3));
-    assert_eq!(rows_of(&state, 3), Some((331, 391)));
-    // No room left: at the end of the table.
-    state.place(ApplicationNumber(4));
-    assert_eq!(rows_of(&state, 4), Some((341, 401)));
+    let start = |state: &State, index: usize| state.inputs()[index].start.clone();
+    state.choose_placing(first);
+    state.choose_placing(first);
+    assert_eq!(state.placing(), None, "chosen again: cancelled");
 
-    let mut state = State::default();
-    load(&mut state, measurement());
-    state.place(ApplicationNumber(1));
-    assert_eq!(rows_of(&state, 1), Some((42, 100)));
+    state.choose_placing(first);
+    state.choose_placing(second);
+    state.finish_placing(RowRange::new(200, 220).ok());
+    assert_eq!(
+        (start(&state, 0), start(&state, 1)),
+        ("80".into(), "200".into())
+    );
+    assert_eq!(state.placing(), None);
+
+    state.choose_placing(second);
+    state.set_rows(second, RowRange::new(210, 220).unwrap());
+    state.finish_placing(None);
+    assert_eq!(start(&state, 1), "210", "rows of the drag stay");
 }
 
 /// Storage of eframe in memory; it writes another format than JSON.

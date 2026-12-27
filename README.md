@@ -23,7 +23,9 @@ system, changeable in the window).
 3. Set the number of applications and enter name (optional), start and end row
    of each. Rows are counted as Excel shows them. The chart marks the rows used
    for base and peak; drag the edges of the peak area to move start and end.
-   *Place in chart* gives an application its first rows. *Highlight* one ROI to see its line, its peaks and
+   With
+   *Place in chart* you press the mouse button at the start in the chart and
+   drag to the end. *Highlight* one ROI to see its line, its peaks and
    their rows, for example to check that the right peak is used. If it is not,
    click the right one on the line or choose *No response*; *Automatic* undoes
    it.
