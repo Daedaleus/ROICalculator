@@ -17,7 +17,7 @@ pub struct Scene {
     pub theme: egui::Theme,
 }
 
-const SCENES: [Scene; 4] = [
+const SCENES: [Scene; 6] = [
     Scene {
         file: "screenshot.png",
         page: Page::Review,
@@ -36,6 +36,17 @@ const SCENES: [Scene; 4] = [
     Scene {
         file: "screenshot-export-dark.png",
         page: Page::Export,
+        theme: egui::Theme::Dark,
+    },
+    // Last, as it closes the measurement.
+    Scene {
+        file: "screenshot-overview.png",
+        page: Page::Overview,
+        theme: egui::Theme::Light,
+    },
+    Scene {
+        file: "screenshot-overview-dark.png",
+        page: Page::Overview,
         theme: egui::Theme::Dark,
     },
 ];

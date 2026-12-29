@@ -319,3 +319,27 @@ fn reasons_follow_the_choice_of_the_rois() {
     state.include_all(true);
     assert_eq!(reasons(&state), 0);
 }
+
+#[test]
+fn results_are_kept_to_compare_them() {
+    let mut state = example::state();
+    let mean = state.report().unwrap().applications[0].mean_amplitude;
+    state.close();
+    let (measurement, evaluation) = state.evaluations().next().unwrap();
+    let results = evaluation.results.clone().unwrap();
+    let cells = &results.amplitudes[0];
+    assert_eq!((results.amplitudes.len(), cells.len()), (2, 11));
+    let kept = cells.iter().sum::<f64>() / cells.len() as f64;
+    assert!((kept - mean).abs() < 0.01);
+
+    // The choice stays when the measurement is evaluated again.
+    state.set_compared(measurement, false);
+    let file = "experiment.xls".into();
+    let loaded = example::state().loaded().unwrap().measurement.clone();
+    state.apply(Message::Loaded(Ok((file, loaded))));
+    state.set_application_count(3);
+    state.close();
+    let (_, evaluation) = state.evaluations().next().unwrap();
+    assert!(evaluation.not_compared);
+    assert_eq!(evaluation.results, None, "incomplete");
+}

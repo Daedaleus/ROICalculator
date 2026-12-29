@@ -1,13 +1,13 @@
 //! Inputs of earlier evaluations, so that a measurement can be continued. They
-//! are found by the measured values, not by the name of the file, and contain
-//! no measured values themselves.
+//! are found by the measured values, not by the name of the file. They contain the
+//! amplitudes, to compare measurements, but not the measured signal.
 
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::evaluation::{Corrections, ExclusionReasons, Fingerprint, Labels, RoiNumber};
+use crate::evaluation::{Corrections, ExclusionReasons, Fingerprint, Labels, Report, RoiNumber};
 
 /// Increase when the stored format changes, and migrate older versions.
 const VERSION: u32 = 1;
@@ -26,7 +26,7 @@ pub struct ApplicationInput {
 }
 
 /// Everything the user entered for one measurement.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SavedEvaluation {
     pub applications: Vec<ApplicationInput>,
     pub excluded: BTreeSet<RoiNumber>,
@@ -41,6 +41,34 @@ pub struct SavedEvaluation {
     /// versions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<Source>,
+    /// Missing in evaluations up to version 0.5 and in incomplete ones.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub results: Option<SavedResults>,
+    /// Left out when all measurements are compared.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub not_compared: bool,
+}
+
+/// Results of all ROIs that were not left out.
+#[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SavedResults {
+    pub response_limit: f64,
+    /// In percent, for each application.
+    pub amplitudes: Vec<Vec<f64>>,
+}
+
+impl SavedResults {
+    pub fn new(report: &Report) -> Self {
+        // More digits would only make the stored file larger.
+        let round = |value: f64| (100.0 * value).round() / 100.0;
+        let applications = report.applications.iter();
+        Self {
+            response_limit: report.response_limit,
+            amplitudes: applications
+                .map(|a| a.results.iter().map(|r| round(r.amplitude)).collect())
+                .collect(),
+        }
+    }
 }
 
 /// What the list of earlier evaluations shows beside the inputs.
@@ -63,7 +91,7 @@ impl SavedEvaluation {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SavedEvaluations {
     version: u32,
     /// Last used at the end.
@@ -90,6 +118,20 @@ impl SavedEvaluations {
     pub fn recent(&self) -> impl Iterator<Item = (&SavedEvaluation, &Source)> {
         let entries = self.entries.iter().rev();
         entries.filter_map(|(_, evaluation)| Some((evaluation, evaluation.source.as_ref()?)))
+    }
+
+    /// Everything that can be compared once it has results, the last used first.
+    pub fn all(&self) -> impl Iterator<Item = (Fingerprint, &SavedEvaluation)> {
+        let entries = self.entries.iter().rev();
+        entries.map(|(fingerprint, evaluation)| (*fingerprint, evaluation))
+    }
+
+    /// Whether the measurement takes part when all are compared.
+    pub fn set_compared(&mut self, measurement: Fingerprint, compared: bool) {
+        let mut entries = self.entries.iter_mut();
+        if let Some((_, evaluation)) = entries.find(|(entry, _)| *entry == measurement) {
+            evaluation.not_compared = !compared;
+        }
     }
 
     /// Replaces the earlier evaluation; an empty one only removes it.

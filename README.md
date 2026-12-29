@@ -37,6 +37,8 @@ application of a substance.
   peak if the program took the wrong one
 - **Statistics** over cells, slices and animals: mean, SD, SEM and share of
   responding cells
+- **All measurements at a glance:** groups, sexes or types compared, with every
+  cell, slice or animal as a dot
 - **Excel export**, with several measurements in one results file, and a **CSV
   file for statistics** in R
 - **Graphs as PNG or SVG:** mean ± SEM or a single ROI, with axes or a scale bar,
@@ -86,6 +88,7 @@ To build it yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
    right one in the chart or choose *No response*. *Leave out* a ROI that should
    not be evaluated, and state why; own reasons can be remembered, too.
 4. **Save results:** Excel and CSV files, or a graph as image.
+5. **Compare all measurements** from the start page, e.g. two groups.
 
 Language and colours follow your system; *Settings* changes them.
 
@@ -108,18 +111,16 @@ area under the curve and the time axis.
 | Page | Content |
 |---|---|
 | [Calculation](docs/calculation.md) | Formulas, rules for peaks, baseline and *No response* |
-| [Results and graphs](docs/results.md) | Exported Excel and CSV files, statistics, adding measurements, images |
+| [Results and graphs](docs/results.md) | Exported Excel and CSV files, statistics, adding measurements, comparing them, images |
 | [Contributing](CONTRIBUTING.md) | Building, tests, commit format, releases |
 
 ## Privacy
 
 Everything stays on your computer. The program only uses the internet when you
 click *Search for a new version*, and then sends nothing about you. It
-stores settings, remembered texts, window position and the inputs of earlier evaluations (names,
-treatments, rows, corrections, left out ROIs with reasons, animal, slice, sex,
-group and experiment type) with the location of their files, but no measured
-values. The loaded table is never
-overwritten.
+stores settings, remembered texts, window position and your earlier evaluations:
+what you entered, the location of the file and the amplitude of each cell, but
+not the measured signal. The loaded table is never overwritten.
 
 ## Contributing
 

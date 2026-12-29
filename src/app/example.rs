@@ -17,16 +17,7 @@ pub fn state() -> State {
     let mut state = State::default();
     let file = "experiment.xls".into();
     state.apply(Message::Loaded(Ok((file, measurement()))));
-    state.set_application_count(APPLICATIONS.len());
-    for (number, (name, start, end)) in (1..).zip(APPLICATIONS) {
-        let input = ApplicationInput {
-            name: name.to_owned(),
-            start: start.to_string(),
-            end: end.to_string(),
-            ..ApplicationInput::default()
-        };
-        state.set_input(ApplicationNumber(number), input);
-    }
+    enter_applications(&mut state);
     state.set_labels(Labels {
         animal: "M1".to_owned(),
         slice: "2".to_owned(),
@@ -39,10 +30,49 @@ pub fn state() -> State {
     state
 }
 
+fn enter_applications(state: &mut State) {
+    state.set_application_count(APPLICATIONS.len());
+    for (number, (name, start, end)) in (1..).zip(APPLICATIONS) {
+        let input = ApplicationInput {
+            name: name.to_owned(),
+            start: start.to_string(),
+            end: end.to_string(),
+            ..ApplicationInput::default()
+        };
+        state.set_input(ApplicationNumber(number), input);
+    }
+}
+
+/// Six evaluated measurements of two groups, open to be compared.
+pub fn overview() -> State {
+    let mut state = State::default();
+    let groups = ["Control", "Disease"];
+    for number in 1..=6 {
+        // Reactions differ from animal to animal and are weaker in one group.
+        let strength = [1.0, 0.55, 1.2, 0.7, 0.85, 0.45][number - 1];
+        let file = format!("experiment {number}.xls").into();
+        state.apply(Message::Loaded(Ok((file, scaled_measurement(strength)))));
+        enter_applications(&mut state);
+        state.set_labels(Labels {
+            animal: format!("M{number}"),
+            slice: "1".to_owned(),
+            group: groups[(number - 1) % 2].to_owned(),
+            ..Labels::default()
+        });
+        state.close();
+    }
+    state.set_comparing(true);
+    state
+}
+
 fn measurement() -> Measurement {
+    scaled_measurement(1.0)
+}
+
+fn scaled_measurement(strength: f64) -> Measurement {
     let rois = (1..=ROIS)
         .map(|roi| {
-            let values = (FIRST_ROW..FIRST_ROW + ROWS).map(|row| Some(value(roi, row)));
+            let values = (FIRST_ROW..FIRST_ROW + ROWS).map(|row| Some(value(roi, row, strength)));
             Roi::new(RoiNumber(roi), values.collect())
         })
         .collect();
@@ -51,7 +81,7 @@ fn measurement() -> Measurement {
 }
 
 /// Every application causes a fast rise and a slow decay.
-fn value(roi: usize, row: usize) -> f64 {
+fn value(roi: usize, row: usize, strength: f64) -> f64 {
     let rise: f64 = APPLICATIONS
         .iter()
         .filter(|(_, start, _)| row >= *start)
@@ -61,5 +91,5 @@ fn value(roi: usize, row: usize) -> f64 {
         })
         .sum();
     let noise = ((row * (roi * 7 + 3)) % 11) as f64 - 5.0;
-    100.0 + 8.0 * roi as f64 + rise * 15.0 * roi as f64 + noise * 0.6
+    100.0 + 8.0 * roi as f64 + strength * rise * 15.0 * roi as f64 + noise * 0.6
 }

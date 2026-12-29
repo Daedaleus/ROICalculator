@@ -102,6 +102,30 @@ about its earlier measurements is not changed:
 Files without the column `AUC`, as before version 0.2, are refused and stay as
 they are.
 
+## Comparing all measurements
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="screenshot-overview-dark.png">
+  <img src="screenshot-overview.png" alt="Two groups compared for two applications, every cell as a dot">
+</picture>
+
+*Compare all measurements* on the start page shows the `norm Amp` of every
+application by group, sex or type, without an Excel file.
+
+- **n** can be cells, slices or animals, with the same rules as in the
+  [statistics](#statistics). If an animal is missing, there is no result per
+  animal for this group.
+- Applications belong together if name and treatment are the same; upper and
+  lower case do not matter.
+- Untick measurements that should not take part; this is remembered.
+- Only complete evaluations can be compared. Those of versions up to 0.5 have to
+  be opened once.
+- A note appears if the measurements were evaluated with different limits for
+  *No response*.
+
+The page describes the data. It does not test whether a difference is
+significant; use the CSV files for that.
+
 ## Graph as image
 
 <picture>

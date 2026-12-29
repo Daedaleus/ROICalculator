@@ -299,6 +299,69 @@ input.treatment:
 input.use_again:
   de: "Wieder verwenden"
   en: "Use again"
+overview.animal_missing:
+  de: "Tier fehlt"
+  en: "animal missing"
+overview.animals:
+  de: "Tiere"
+  en: "Animals"
+overview.by:
+  de: "Vergleichen nach"
+  en: "Compare by"
+overview.cells:
+  de: "Zellen"
+  en: "Cells"
+overview.count:
+  de: "%{count} Messungen"
+  en: "%{count} measurements"
+overview.different_limits:
+  de: "Achtung: Die Grenze für „keine Reaktion“ ist nicht überall gleich (%{low} bis %{high} %)."
+  en: "Note: the limit for no response is not the same everywhere (%{low} to %{high} %)."
+overview.experiment_type:
+  de: "Art"
+  en: "Type"
+overview.group:
+  de: "Gruppe"
+  en: "Group"
+overview.help:
+  de: "norm Amp mit Mittelwert ± SEM. Zellen ohne Reaktion zählen als 0, ausgelassene ROIs gar nicht."
+  en: "norm Amp with mean ± SEM. Cells without a response count as 0, left out ROIs not at all."
+overview.level:
+  de: "n ="
+  en: "n ="
+overview.mean:
+  de: "Mittelwert"
+  en: "Mean"
+overview.measurements:
+  de: "Messungen"
+  en: "Measurements"
+overview.no_group:
+  de: "ohne Angabe"
+  en: "not stated"
+overview.none:
+  de: "Noch keine Ergebnisse zum Vergleichen. Öffne eine Messung und werte sie vollständig aus."
+  en: "No results to compare yet. Open a measurement and evaluate it completely."
+overview.open:
+  de: "Alle Messungen vergleichen"
+  en: "Compare all measurements"
+overview.open_once:
+  de: "Zum Vergleichen einmal öffnen"
+  en: "Open once to compare it"
+overview.responding:
+  de: "Reagieren"
+  en: "Responding"
+overview.sex:
+  de: "Geschlecht"
+  en: "Sex"
+overview.slices:
+  de: "Schnitte"
+  en: "Slices"
+overview.take_part:
+  de: "Im Vergleich berücksichtigen"
+  en: "Include in the comparison"
+overview.title:
+  de: "Alle Messungen im Vergleich"
+  en: "All measurements compared"
 presets.forget:
   de: "Aus der Liste entfernen. Schon Eingetragenes bleibt."
   en: "Remove from the list. What is already entered stays."

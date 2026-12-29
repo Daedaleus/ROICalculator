@@ -9,6 +9,7 @@ use crate::evaluation::{
     Statistics,
 };
 use crate::figure::FigureError;
+use crate::overview::{Category, Comparison, Group, Level};
 use crate::saved::ApplicationInput;
 use crate::tr;
 use crate::workbook::{ReadError, WriteError};
@@ -173,6 +174,38 @@ pub fn roi_note<'a>(
             responding = responding,
             all = results.len()
         ),
+    }
+}
+
+pub fn category(category: Category) -> String {
+    match category {
+        Category::Group => tr!("overview.group"),
+        Category::Sex => tr!("overview.sex"),
+        Category::ExperimentType => tr!("overview.experiment_type"),
+    }
+}
+
+pub fn level(level: Level) -> String {
+    match level {
+        Level::Cells => tr!("overview.cells"),
+        Level::Slices => tr!("overview.slices"),
+        Level::Animals => tr!("overview.animals"),
+    }
+}
+
+/// Name of an application in several measurements.
+pub fn comparison_title(comparison: &Comparison) -> String {
+    let number = ApplicationNumber(comparison.number);
+    with_treatment(
+        name_or_number(&comparison.name, number),
+        &comparison.treatment,
+    )
+}
+
+pub fn group_name(group: &Group) -> String {
+    match group.name.as_str() {
+        "" => tr!("overview.no_group"),
+        name => name.to_owned(),
     }
 }
 
