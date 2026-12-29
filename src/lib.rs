@@ -14,6 +14,7 @@ pub mod present;
 pub mod presets;
 pub mod saved;
 pub mod settings;
+pub mod update;
 pub mod workbook;
 
 #[cfg(test)]

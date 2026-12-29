@@ -9,6 +9,7 @@ use eframe::egui::{
 
 use super::chart::Sparkline;
 use super::state::Failure;
+use super::update_check::UpdateStatus;
 use super::{atoms, theme};
 use crate::evaluation::{
     Application, ApplicationReport, Correction, ExclusionReason, Labels, RoiNumber, RoiResult,
@@ -17,7 +18,7 @@ use crate::i18n::{Language, Locale};
 use crate::presets::{PresetField, Presets};
 use crate::saved::ApplicationInput;
 use crate::settings::{Appearance, FigureSettings};
-use crate::{present, tr};
+use crate::{present, tr, update};
 
 /// Buttons of which one is chosen; returns another one after a click.
 fn segments<T: Copy + PartialEq>(
@@ -491,4 +492,31 @@ pub fn figure_settings(ui: &mut Ui, current: FigureSettings) -> Option<FigureSet
         });
     });
     (settings != current).then_some(settings)
+}
+
+/// Search for a newer version; returns whether it should start.
+pub fn update(ui: &mut Ui, status: UpdateStatus) -> bool {
+    let mut search = false;
+    ui.horizontal_wrapped(|ui| {
+        let button = Button::new(tr!("update.search"));
+        search = ui
+            .add_enabled(status != UpdateStatus::Searching, button)
+            .on_hover_text(tr!("update.help"))
+            .clicked();
+        match status {
+            UpdateStatus::Unknown => {}
+            UpdateStatus::Searching => {
+                ui.spinner();
+            }
+            UpdateStatus::UpToDate => {
+                atoms::weak_text(ui, tr!("update.none"));
+            }
+            UpdateStatus::Available(version) => {
+                let text = tr!("update.available", version = version);
+                ui.hyperlink_to(text, update::RELEASE_PAGE);
+            }
+            UpdateStatus::Failed => atoms::error_text(ui, tr!("update.failed")),
+        }
+    });
+    search
 }

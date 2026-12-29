@@ -112,7 +112,8 @@ area under the curve and the time axis.
 
 ## Privacy
 
-Everything stays on your computer; the program makes no network requests. It
+Everything stays on your computer. The program only uses the internet when you
+click *Search for a new version*, and then sends nothing about you. It
 stores settings, remembered texts, window position and the inputs of earlier evaluations (names,
 treatments, rows, corrections, left out ROIs with reasons, animal, slice, sex,
 group and experiment type) with the location of their files, but no measured

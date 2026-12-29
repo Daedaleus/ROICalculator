@@ -9,6 +9,7 @@ use super::chart::{ChartEvent, Focused, View};
 use super::molecules::{ApplicationChange, RoiRow, RoiRowEvent};
 use super::preview::Preview;
 use super::state::{Focus, Loaded, MAX_APPLICATIONS, State, Visible};
+use super::update_check::UpdateStatus;
 use super::{atoms, molecules, theme};
 use crate::evaluation::{
     ApplicationNumber, Correction, ExclusionReason, Labels, RoiNumber, RowRange,
@@ -25,6 +26,7 @@ pub enum Action {
     SetLanguage(Language),
     SetAppearance(Appearance),
     SetResponseLimit(f64),
+    SearchUpdate,
     /// Asks for the file.
     ChooseFile,
     Open(PathBuf),
@@ -61,20 +63,22 @@ pub enum Action {
     SaveFigure(&'static str),
 }
 
-/// Language, colours and the link to the project.
-pub fn settings(ui: &mut Ui, settings: &Settings) -> Option<Action> {
+/// Language, colours and the search for a newer version.
+pub fn settings(ui: &mut Ui, settings: &Settings, update: UpdateStatus) -> Option<Action> {
     let language = molecules::language_choice(ui, settings.language).map(Action::SetLanguage);
     let appearance =
         molecules::appearance_choice(ui, settings.appearance).map(Action::SetAppearance);
-    language.or(appearance)
+    ui.add_space(theme::SECTION_SPACING);
+    let search = molecules::update(ui, update).then_some(Action::SearchUpdate);
+    language.or(appearance).or(search)
 }
 
 /// The same as [`settings`] behind a button, on the dark header.
-pub fn settings_menu(ui: &mut Ui, current: &Settings) -> Option<Action> {
+pub fn settings_menu(ui: &mut Ui, current: &Settings, update: UpdateStatus) -> Option<Action> {
     let colors = theme::palette(ui);
     let title = RichText::new(tr!("settings.title")).color(colors.header_text);
     let button = Button::new(title).fill(colors.header_field);
-    let (_, content) = MenuButton::from_button(button).ui(ui, |ui| settings(ui, current));
+    let (_, content) = MenuButton::from_button(button).ui(ui, |ui| settings(ui, current, update));
     let action = content.and_then(|content| content.inner);
     let link = RichText::new(GITHUB_LABEL).color(colors.header_text);
     let link = ui.add(Button::new(link).fill(colors.header_field));

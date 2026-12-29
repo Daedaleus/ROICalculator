@@ -20,4 +20,6 @@ instead. This is a hobby project, so please allow some time for a fix.
   group and experiment type) with the location of their files in its data
   directory (`%APPDATA%\roicalc` on
   Windows), but no measured values.
-- Makes no network requests; the GitHub link opens in your browser.
+- Makes one network request when you click *Search for a new version*: it asks
+  GitHub for the address of the latest release and downloads nothing. Links open
+  in your browser.

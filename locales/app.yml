@@ -434,3 +434,18 @@ settings.system:
 settings.title:
   de: "Einstellungen"
   en: "Settings"
+update.available:
+  de: "Version %{version} herunterladen"
+  en: "Download version %{version}"
+update.failed:
+  de: "Keine Antwort von GitHub. Internetverbindung prüfen."
+  en: "No answer from GitHub. Check the internet connection."
+update.help:
+  de: "Fragt GitHub nach der neuesten Version. Ohne Klick geht das Programm nie ins Internet."
+  en: "Asks GitHub for the newest version. Without a click the program never uses the internet."
+update.none:
+  de: "Keine neuere Version vorhanden."
+  en: "There is no newer version."
+update.search:
+  de: "Nach neuer Version suchen"
+  en: "Search for a new version"

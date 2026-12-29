@@ -6,6 +6,7 @@
 //! - `example`: generated data for the screenshot
 //! - `preview`: image for papers before it is saved
 //! - `state`: inputs and results shown on the page
+//! - `update_check`: search for a newer version on request
 //! - `worker`: background thread for reading and writing files
 //! - `screenshot`: image of the interface for the README
 
@@ -19,6 +20,7 @@ mod preview;
 mod screenshot;
 mod state;
 mod theme;
+mod update_check;
 mod worker;
 
 use std::cell::Cell;
@@ -36,6 +38,7 @@ use organisms::Action;
 use preview::Preview;
 use screenshot::Screenshot;
 use state::{Failure, Page, State};
+use update_check::UpdateCheck;
 use worker::{Job, Message, Results, Worker};
 
 /// Also names the directory of the stored settings.
@@ -112,6 +115,7 @@ struct RoiCalculator {
     state: State,
     preview: Preview,
     worker: Worker,
+    update: UpdateCheck,
     screenshot: Option<Screenshot>,
 }
 
@@ -135,6 +139,7 @@ impl RoiCalculator {
             state: State::new(saved, response_limit),
             preview: Preview::default(),
             worker: Worker::start(cc.egui_ctx.clone()),
+            update: UpdateCheck::default(),
             screenshot: None,
         }
     }
@@ -148,6 +153,7 @@ impl RoiCalculator {
             state: example::state(),
             preview: Preview::new(true),
             worker: Worker::start(cc.egui_ctx.clone()),
+            update: UpdateCheck::default(),
             screenshot: Some(Screenshot::new(path)),
         }
     }
@@ -166,6 +172,7 @@ impl RoiCalculator {
                 self.settings.response_limit = limit;
                 self.state.set_response_limit(limit);
             }
+            Action::SearchUpdate => self.update.start(ctx.clone()),
             Action::ChooseFile => self.choose_input(),
             Action::Open(path) => self.submit(Job::Load(path)),
             Action::Close => self.state.close(),
@@ -310,6 +317,7 @@ impl eframe::App for RoiCalculator {
         if self.screenshot.is_some() {
             Screenshot::keep_drawing(ctx);
         }
+        self.update.poll();
         while let Some(message) = self.worker.poll() {
             match message {
                 Message::Previewed(image) => self.preview.apply(ctx, image),
@@ -326,7 +334,13 @@ impl eframe::App for RoiCalculator {
             let file = input.raw.dropped_files.first();
             file.map(|file| Action::Open(file.path().to_owned()))
         });
-        let action = pages::show(ui, &self.state, &self.settings, &self.preview);
+        let action = pages::show(
+            ui,
+            &self.state,
+            &self.settings,
+            &self.preview,
+            self.update.status(),
+        );
         let dropped = dropped.filter(|_| !self.state.is_busy());
         if let Some(action) = dropped.or(action) {
             self.handle(ui.ctx(), action);
