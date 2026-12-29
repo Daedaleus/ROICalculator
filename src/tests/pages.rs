@@ -25,7 +25,13 @@ fn draw(state: &State, dark: bool, width: f32) -> Vec<egui::epaint::ClippedShape
             ..RawInput::default()
         };
         let output = ctx.run_ui(input, |ui| {
-            let action = show(ui, state, &Settings::default(), &Preview::default());
+            let action = show(
+                ui,
+                state,
+                &Settings::default(),
+                &Preview::default(),
+                UpdateStatus::default(),
+            );
             assert!(action.is_none(), "nothing was clicked");
         });
         sender.send(output.shapes.clone()).unwrap();
@@ -79,7 +85,13 @@ fn click(state: &State, position: egui::Pos2) -> Option<Action> {
             ..RawInput::default()
         };
         let output = ctx.run_ui(input, |ui| {
-            let new = show(ui, state, &Settings::default(), &Preview::default());
+            let new = show(
+                ui,
+                state,
+                &Settings::default(),
+                &Preview::default(),
+                UpdateStatus::default(),
+            );
             action = action.take().or(new);
         });
         output.drop_without_applying_deltas();
@@ -174,7 +186,13 @@ impl Window {
         };
         let mut action = None;
         let output = self.ctx.run_ui(input, |ui| {
-            let new = show(ui, &self.state, &self.settings, &Preview::default());
+            let new = show(
+                ui,
+                &self.state,
+                &self.settings,
+                &Preview::default(),
+                UpdateStatus::default(),
+            );
             action = action.take().or(new);
         });
         let shapes = output.shapes.clone();

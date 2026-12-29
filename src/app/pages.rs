@@ -8,19 +8,26 @@ use eframe::egui::{
 use super::organisms::{self, Action};
 use super::preview::Preview;
 use super::state::{Loaded, Page, State};
+use super::update_check::UpdateStatus;
 use super::{atoms, molecules, theme};
 use crate::settings::Settings;
 use crate::tr;
 
-pub fn show(ui: &mut Ui, state: &State, settings: &Settings, preview: &Preview) -> Option<Action> {
+pub fn show(
+    ui: &mut Ui,
+    state: &State,
+    settings: &Settings,
+    preview: &Preview,
+    update: UpdateStatus,
+) -> Option<Action> {
     // While a job runs, its inputs must not change.
     if state.is_busy() {
         ui.disable();
     }
     let action = match (state.page(), state.loaded()) {
-        (Page::Review, Some(loaded)) => review(ui, state, loaded, settings),
-        (Page::Export, Some(loaded)) => export(ui, state, loaded, settings, preview),
-        _ => start(ui, state, settings),
+        (Page::Review, Some(loaded)) => review(ui, state, loaded, settings, update),
+        (Page::Export, Some(loaded)) => export(ui, state, loaded, settings, preview, update),
+        _ => start(ui, state, settings, update),
     };
     if ui.input(|input| !input.raw.hovered_files.is_empty()) {
         drop_hint(ui);
@@ -56,7 +63,7 @@ fn header_frame(fill: Color32) -> Frame {
         .inner_margin(Margin::symmetric(theme::PAGE_MARGIN, 12))
 }
 
-fn start(ui: &mut Ui, state: &State, settings: &Settings) -> Option<Action> {
+fn start(ui: &mut Ui, state: &State, settings: &Settings, update: UpdateStatus) -> Option<Action> {
     let colors = theme::palette(ui);
     let mut action = None;
     Panel::right("recent")
@@ -71,7 +78,7 @@ fn start(ui: &mut Ui, state: &State, settings: &Settings) -> Option<Action> {
                 .frame(Frame::NONE)
                 .show(ui, |ui| {
                     ui.add_space(theme::SECTION_SPACING);
-                    action = organisms::settings(ui, settings);
+                    action = organisms::settings(ui, settings, update);
                     ui.add_space(theme::SECTION_SPACING);
                     ui.hyperlink_to(tr!("app.project"), env!("CARGO_PKG_REPOSITORY"));
                 });
@@ -135,7 +142,13 @@ fn file_name(ui: &mut Ui, loaded: &Loaded) {
         .on_hover_text(loaded.file.display().to_string());
 }
 
-fn review(ui: &mut Ui, state: &State, loaded: &Loaded, settings: &Settings) -> Option<Action> {
+fn review(
+    ui: &mut Ui,
+    state: &State,
+    loaded: &Loaded,
+    settings: &Settings,
+    update: UpdateStatus,
+) -> Option<Action> {
     let colors = theme::palette(ui);
     let mut action = None;
     let mut presets = settings.presets.clone();
@@ -156,7 +169,7 @@ fn review(ui: &mut Ui, state: &State, loaded: &Loaded, settings: &Settings) -> O
                         action = Some(Action::SetExporting(true));
                     }
                     // From right to left, too.
-                    action = organisms::settings_menu(ui, settings).or(action.take());
+                    action = organisms::settings_menu(ui, settings, update).or(action.take());
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         if back(ui, tr!("file.others")) {
                             action = Some(Action::Close);
@@ -214,6 +227,7 @@ fn export(
     loaded: &Loaded,
     settings: &Settings,
     preview: &Preview,
+    update: UpdateStatus,
 ) -> Option<Action> {
     let colors = theme::palette(ui);
     let mut action = None;
@@ -224,7 +238,7 @@ fn export(
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    action = organisms::settings_menu(ui, settings);
+                    action = organisms::settings_menu(ui, settings, update);
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         if back(ui, tr!("results.back")) {
                             action = Some(Action::SetExporting(false));

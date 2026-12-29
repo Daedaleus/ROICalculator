@@ -33,13 +33,16 @@ sys-locale = "0.3.2"
 thiserror = "2.0.24"
 # Beta: version 3 needs a zip with known vulnerabilities.
 umya-spreadsheet = "=4.0.0-beta.1"
+ureq = { version = "3.6.1", default-features = false }
 
 # wgpu has to be the version that eframe uses. Without Vulkan on Windows: the
 # driver of some Intel graphics crashes when it is loaded.
 [target.'cfg(windows)'.dependencies]
+ureq = { version = "3.6.1", default-features = false, features = ["native-tls-no-default", "win-system-proxy"] }
 wgpu = { version = "30.0.2", default-features = false, features = ["dx12", "gles", "parking_lot", "std", "wgsl"] }
 
 [target.'cfg(not(windows))'.dependencies]
+ureq = { version = "3.6.1", default-features = false, features = ["rustls"] }
 eframe = { version = "0.38.1", features = ["default"] }
 wgpu = "30.0.2"
 
