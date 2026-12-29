@@ -350,6 +350,9 @@ results.incomplete:
 results.mean:
   de: "%{amplitude} % im Mittel"
   en: "%{amplitude} % on average"
+results.mean_timing:
+  de: "Im Mittel: %{timing}"
+  en: "On average: %{timing}"
 results.mean_with_error:
   de: "%{amplitude} ± %{error} % im Mittel"
   en: "%{amplitude} ± %{error} % on average"
@@ -374,6 +377,15 @@ results.summary:
 results.tables:
   de: "Tabellen"
   en: "Tables"
+results.time_to_peak:
+  de: "Peak nach %{peak} s"
+  en: "Peak after %{peak} s"
+results.timing:
+  de: "Peak nach %{peak} s, Dauer %{duration} s"
+  en: "Peak after %{peak} s, lasts %{duration} s"
+results.timing_help:
+  de: "Zeit von der Startzeile bis zum Peak, und wie lange der Peak über der Basislinie liegt."
+  en: "Time from the start row to the peak, and how long the peak is above the baseline."
 results.title:
   de: "Ergebnisse"
   en: "Results"

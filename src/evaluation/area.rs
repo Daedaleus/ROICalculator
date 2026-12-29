@@ -31,6 +31,8 @@ pub(super) struct Sample {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Edge {
     pub row: usize,
+    /// In seconds.
+    pub time: f64,
     pub baseline: f64,
 }
 
@@ -40,6 +42,13 @@ pub struct PeakArea {
     pub area: f64,
     pub start: Edge,
     pub end: Edge,
+}
+
+impl PeakArea {
+    /// Seconds from the rise of the peak until its return.
+    pub fn duration(&self) -> f64 {
+        self.end.time - self.start.time
+    }
 }
 
 /// Area of the peak at the index `peak`; `quiet` are the samples before the
@@ -78,6 +87,7 @@ pub(super) fn peak_area(samples: &[Sample], quiet: Range<usize>, peak: usize) ->
     );
     let edge = |index: usize| Edge {
         row: samples[index].row,
+        time: samples[index].time,
         baseline: line(samples[index].time),
     };
     let above = |sample: &Sample| sample.value - line(sample.time);

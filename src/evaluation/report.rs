@@ -67,6 +67,22 @@ impl ApplicationReport {
         Statistics::of(&amplitudes)
     }
 
+    /// Seconds from the start row to the peak. Only of ROIs that respond: the
+    /// others have no time, not even 0.
+    pub fn times_to_peak(&self) -> Option<Statistics> {
+        self.of_responding(RoiResult::time_to_peak)
+    }
+
+    /// Seconds the peaks last, see [`Self::times_to_peak`].
+    pub fn durations(&self) -> Option<Statistics> {
+        self.of_responding(RoiResult::duration)
+    }
+
+    fn of_responding(&self, value: impl Fn(&RoiResult) -> Option<f64>) -> Option<Statistics> {
+        let values: Vec<f64> = self.results.iter().filter_map(value).collect();
+        Statistics::of(&values)
+    }
+
     pub fn responding(&self) -> usize {
         self.results.iter().filter(|r| r.responds()).count()
     }

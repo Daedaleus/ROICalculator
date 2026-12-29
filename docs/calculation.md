@@ -44,6 +44,17 @@ program finds the limits and the baseline itself:
 Divided by the base, like the amplitude, the AUC does not depend on how bright a
 cell is. Without times in the table it stays empty.
 
+## Timing
+
+- **Time to peak:** seconds from the start row to the row of the peak.
+- **Duration:** seconds between the limits of the area, see above: from the rise
+  of the peak until the signal has returned. It stays empty if the peak hardly
+  stands out from the noise, because its limits are then unknown.
+
+ROIs without a response have no times. They are missing in the means, unlike for
+`norm Amp` and AUC, where they count as 0. Without times in the table both stay
+empty.
+
 ### Comparison with OriginPro
 
 The area follows *Integrate Peaks* of the Peak Analyzer in OriginPro with the raw

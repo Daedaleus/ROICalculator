@@ -232,3 +232,20 @@ fn earlier_versions_stay_in_the_file() {
         assert!(after[before.len()..].iter().all(String::is_empty));
     }
 }
+
+#[test]
+fn times_are_added_to_files_without_them() {
+    let (_directory, path) = collection();
+    edit(&path, |workbook| {
+        workbook.remove_sheet_by_name("Timing").unwrap();
+    });
+    append_report(&report(), &Details::default(), Path::new(SECOND), &path).unwrap();
+    let timing = sheet_rows(&path, "Timing");
+    assert_eq!(timing[0][2], "Substance A");
+    assert!(timing[2].iter().all(String::is_empty), "unknown");
+    assert_eq!(timing[4][..4], ["experiment 2", "1", "10", "8"]);
+
+    let third = Path::new("experiment 3.xls");
+    append_report(&report(), &Details::default(), third, &path).unwrap();
+    assert_eq!(sheet_rows(&path, "Timing")[6][0], "experiment 3");
+}

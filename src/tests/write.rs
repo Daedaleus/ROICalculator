@@ -219,3 +219,23 @@ fn statements_of_the_user_are_in_the_applications_sheet() {
         ["activity outside the application", "2"]
     );
 }
+
+#[test]
+fn times_are_in_the_rows_of_the_results() {
+    let (_directory, path) = written(&corrected_report());
+    let timing = rows(&path, TIMING_SHEET);
+    assert_eq!(
+        timing[0],
+        [
+            "Measurement",
+            "ROIs",
+            "Substance A",
+            "",
+            "Application 2",
+            ""
+        ]
+    );
+    assert_eq!(timing[1][2..4], TIMING_HEADERS);
+    assert_eq!(timing[2], ["experiment 1", "1", "10", "8", "", ""]);
+    assert_eq!(timing[3], ["", "3", "", "", "", ""], "no response");
+}

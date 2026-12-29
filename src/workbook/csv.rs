@@ -12,7 +12,13 @@ use crate::evaluation::{ApplicationReport, Details, Report, RoiNumber, RoiResult
 pub const HEADER: &str = "measurement,animal,slice,sex,group,experiment_type,\
 application,application_order,treatment,start_row,end_row,roi,f0,peak,peak_row,\
 amplitude_percent,auc_percent_s,response,corrected_by_hand,\
-response_limit_percent,excluded,exclusion_reason";
+response_limit_percent,excluded,exclusion_reason,time_to_peak_s,duration_s";
+/// Columns until version 0.5. New ones only follow after them, because scripts
+/// read these files.
+const FORMER_HEADERS: [&str; 1] = ["measurement,animal,slice,sex,group,experiment_type,\
+application,application_order,treatment,start_row,end_row,roi,f0,peak,peak_row,\
+amplitude_percent,auc_percent_s,response,corrected_by_hand,\
+response_limit_percent,excluded,exclusion_reason"];
 const SUFFIX: &str = "_long.csv";
 const MISSING: &str = "NA";
 
@@ -24,7 +30,12 @@ pub fn long_table(report: &Report, measurement: &str, details: &Details) -> Stri
             let row = row(report, measurement, details, application, roi, result);
             let reason = details.reasons.get(&roi).filter(|_| excluded);
             let reason = text(reason.and_then(|reason| reason.title()).unwrap_or_default());
-            table.push_str(&format!("{row},{},{reason}\n", flag(excluded)));
+            let time_to_peak = number(result.and_then(RoiResult::time_to_peak));
+            let duration = number(result.and_then(RoiResult::duration));
+            let excluded = flag(excluded);
+            table.push_str(&format!(
+                "{row},{excluded},{reason},{time_to_peak},{duration}\n"
+            ));
         }
     }
     table
@@ -121,16 +132,21 @@ pub fn file_name(workbook: &str, added: Option<&str>) -> String {
     }
 }
 
+/// Also of earlier versions.
+fn is_header(line: &str) -> bool {
+    line == HEADER || FORMER_HEADERS.contains(&line)
+}
+
 /// Whether the content is a file of this program.
 pub fn is_long_table(content: &str) -> bool {
-    content.lines().next() == Some(HEADER)
+    content.lines().next().is_some_and(is_header)
 }
 
 /// Whether the content is a file of this program for the same measurement.
 pub fn is_same_measurement(content: &str, measurement: &str) -> bool {
     let mut lines = content.lines();
     let first = format!("{},", text(measurement));
-    lines.next() == Some(HEADER) && lines.next().is_some_and(|line| line.starts_with(&first))
+    lines.next().is_some_and(is_header) && lines.next().is_some_and(|line| line.starts_with(&first))
 }
 
 #[cfg(test)]

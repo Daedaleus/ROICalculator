@@ -437,6 +437,8 @@ pub fn roi_result(
     let details = RichText::new(present::roi_details(result)).color(colors.weak_text);
     ui.label(details)
         .on_hover_text(present::roi_result(application, result));
+    // Also when empty, so that nothing below moves from ROI to ROI.
+    atoms::weak_text(ui, present::roi_timing(result)).on_hover_text(tr!("results.timing_help"));
     change
 }
 
@@ -453,6 +455,7 @@ pub fn application_result(ui: &mut Ui, report: &ApplicationReport) {
     let accent = theme::palette(ui).accent;
     ui.label(theme::strong_body(present::mean_amplitude(report)).color(accent))
         .on_hover_text(present::application_result(report));
+    atoms::weak_text(ui, present::mean_timing(report));
 }
 
 /// Why there is no result of an application; only a hint while nothing is
