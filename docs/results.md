@@ -26,9 +26,9 @@ The values are explained in [Calculation](calculation.md).
 
 ## CSV file
 
-Every measurement has its own file. It contains all ROIs, also those left out:
-**filter by `excluded` before calculating means.** Everything in the Excel file
-leaves them out.
+It has the same measurements as the Excel file and all ROIs, also those left out:
+**filter by `excluded` before calculating means.** Everything in the Excel
+file leaves them out.
 
 | Column | Content |
 |---|---|
@@ -52,13 +52,12 @@ The file is UTF-8 with commas, decimal points and all digits. Missing values are
 and times without a time column, and all results of a left out ROI that cannot be evaluated.
 
 ```r
-files <- list.files(pattern = "_long\\.csv$")
-data <- do.call(rbind, lapply(files, read.csv))
+data <- read.csv("name_long.csv")
 included <- subset(data, !excluded)
 ```
 
-An existing CSV file is only replaced if it comes from this program and belongs
-to the exported results.
+An existing CSV file is only replaced or extended if it comes from this program
+and belongs to the exported results.
 
 ## Statistics
 
@@ -76,11 +75,14 @@ its own slice, and the statistics over the animals stay empty.
 ## Several measurements in one file
 
 *Add to results file* puts a further measurement below the others in an Excel
-file exported before. Its CSV file gets the name of both, e.g.
-`name_measurement_long.csv`; those of the other measurements do not change.
+file exported before, and also below those in the CSV file beside it
+(`name_long.csv`). Close both files in Excel before.
 
 - Its applications must have the same names and order.
-- A measurement that is already in the file is refused.
+- A measurement that is already in the Excel file is refused. If you delete its
+  rows there to add it again, its rows in the CSV file are replaced.
+- If there is no CSV file beside the Excel file, e.g. because it was renamed, a
+  new one starts with the added measurement; the earlier ones are missing in it.
 - Your own notes and formats in the file stay.
 - The summary is calculated again from all measurements in the file.
 - Animal and slice can also be filled in later in the sheet `Applications`; the
@@ -88,6 +90,18 @@ file exported before. Its CSV file gets the name of both, e.g.
   the Excel file.
 
 ### Files of earlier versions
+
+Versions 0.3 to 0.6 saved an own CSV file for each measurement added, e.g.
+`name_measurement_long.csv`. These files stay, and their measurements are not
+copied to `name_long.csv`. Read all of them together:
+
+```r
+files <- list.files(pattern = "^name_.*long\\.csv$")
+data <- dplyr::bind_rows(lapply(files, read.csv))
+```
+
+CSV files up to version 0.5 have fewer columns. If a measurement is added, the
+rows before get `NA` there.
 
 Measurements can be added to files of version 0.2, too. What the file contains
 about its earlier measurements is not changed:

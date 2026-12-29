@@ -16,8 +16,8 @@ const SUMMARY_WIDTH: f64 = 22.0;
 
 /// Adds the report below the results in `path`, a file saved by
 /// [`super::write_report`] with the same applications, also by an earlier
-/// version: what it wrote about its measurements stays as it is. The added one
-/// gets its own text file; returns both paths. `input` is the file with the
+/// version: what it wrote about its measurements stays as it is. Adds it to the
+/// text file beside it, too; returns both paths. `input` is the file with the
 /// measured values.
 pub fn append_report(
     report: &Report,
