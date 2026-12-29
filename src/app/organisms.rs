@@ -3,18 +3,22 @@
 use std::path::PathBuf;
 
 use eframe::egui::containers::menu::MenuButton;
-use eframe::egui::{Button, Id, OpenUrl, Rect, RichText, ScrollArea, Ui, vec2};
+use eframe::egui::{
+    Button, Checkbox, Frame, Grid, Id, Margin, OpenUrl, Rect, RichText, ScrollArea, Ui, vec2,
+};
 
 use super::chart::{ChartEvent, Focused, View};
+use super::dot_plot::{self, Axis, Dots};
 use super::molecules::{ApplicationChange, RoiRow, RoiRowEvent};
 use super::preview::Preview;
 use super::state::{Focus, Loaded, MAX_APPLICATIONS, State, Visible};
 use super::update_check::UpdateStatus;
 use super::{atoms, molecules, theme};
 use crate::evaluation::{
-    ApplicationNumber, Correction, ExclusionReason, Labels, RoiNumber, RowRange,
+    ApplicationNumber, Correction, ExclusionReason, Fingerprint, Labels, RoiNumber, RowRange,
 };
 use crate::i18n::Language;
+use crate::overview::{self, Category, Comparison, Level, Selection};
 use crate::presets::Presets;
 use crate::saved::{ApplicationInput, SavedEvaluation, Source};
 use crate::settings::{Appearance, FigureSettings, Settings};
@@ -33,6 +37,11 @@ pub enum Action {
     /// Back to the start.
     Close,
     SetExporting(bool),
+    /// Open or leave the page to compare all measurements.
+    SetComparing(bool),
+    /// Whether a measurement takes part.
+    SetCompared(Fingerprint, bool),
+    Compare(Selection),
     SetLabels(Labels),
     /// Own texts were remembered or forgotten.
     SetPresets(Presets),
@@ -459,4 +468,168 @@ pub fn figure(
     });
     atoms::weak_text(ui, tr!("figure.base_help"));
     action
+}
+
+/// Measurements that can be compared, to choose from.
+pub fn compared_measurements(ui: &mut Ui, state: &State) -> Option<Action> {
+    let mut action = None;
+    ui.label(theme::strong_body(tr!("overview.measurements")));
+    ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+        ui.spacing_mut().item_spacing.y = 0.0;
+        for (measurement, evaluation) in state.evaluations() {
+            let Some(source) = &evaluation.source else {
+                continue;
+            };
+            let name = source.file.file_stem().unwrap_or_default();
+            let name = name.to_string_lossy();
+            let usable = evaluation.results.is_some();
+            let mut compared = usable && !evaluation.not_compared;
+            ui.horizontal(|ui| {
+                let label = format!("{name}");
+                let choice = ui.add_enabled(usable, Checkbox::without_text(&mut compared));
+                let choice = choice.on_hover_text(tr!("overview.take_part"));
+                if choice.changed() {
+                    action = Some(Action::SetCompared(measurement, compared));
+                }
+                let open = Button::new(&label).truncate().frame_when_inactive(false);
+                if ui
+                    .add(open)
+                    .on_hover_text(source.file.display().to_string())
+                    .clicked()
+                {
+                    action = Some(Action::Open(source.file.clone()));
+                }
+            });
+            let details = if usable {
+                present::labels(&evaluation.labels)
+            } else {
+                tr!("overview.open_once")
+            };
+            if !details.is_empty() {
+                // Below the name, not below the box.
+                let margin = Margin {
+                    left: 50,
+                    bottom: 8,
+                    ..Margin::ZERO
+                };
+                let details = |ui: &mut Ui| atoms::weak_text(ui, details);
+                Frame::new().inner_margin(margin).show(ui, details);
+            }
+        }
+    });
+    action
+}
+
+/// What to compare, and the applications in all groups.
+pub fn comparisons(ui: &mut Ui, state: &State) -> Option<Action> {
+    let mut selection = state.selection;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(tr!("overview.by"));
+        for category in Category::ALL {
+            let name = present::category(category);
+            ui.selectable_value(&mut selection.category, category, name);
+        }
+        ui.add_space(theme::SECTION_SPACING);
+        ui.label(tr!("overview.level"));
+        for level in Level::ALL {
+            ui.selectable_value(&mut selection.level, level, present::level(level));
+        }
+    });
+    let evaluations = || state.evaluations().map(|(_, evaluation)| evaluation);
+    let comparisons = overview::compare(evaluations(), state.selection);
+    if comparisons.is_empty() {
+        atoms::weak_text(ui, tr!("overview.none"));
+    } else {
+        atoms::weak_text(ui, tr!("overview.help"));
+    }
+    if let Some((low, high)) = overview::different_limits(evaluations()) {
+        let text = tr!("overview.different_limits", low = low, high = high);
+        atoms::error_text(ui, text);
+    }
+    // The same axis everywhere, so that the applications can be compared, too.
+    let groups = comparisons.iter().flat_map(|comparison| &comparison.groups);
+    let values = groups.flat_map(|group| group.values.iter().flatten());
+    let axis = Axis::of(values.map(|value| value.amplitude));
+    for comparison in &comparisons {
+        ui.separator();
+        self::comparison(ui, comparison, axis);
+    }
+    (selection != state.selection).then_some(Action::Compare(selection))
+}
+
+fn comparison(ui: &mut Ui, comparison: &Comparison, axis: Axis) {
+    ui.heading(present::comparison_title(comparison));
+    let dots = comparison.groups.iter().map(|group| Dots {
+        name: present::group_name(group),
+        values: group
+            .values
+            .iter()
+            .flatten()
+            .map(|value| {
+                let text = tr!("chart.amplitude", amplitude = value.amplitude : {:.1});
+                (value.amplitude, format!("{}: {text}", value.source))
+            })
+            .collect(),
+    });
+    let dots: Vec<Dots> = dots.collect();
+    ScrollArea::horizontal()
+        .id_salt((
+            "plot",
+            comparison.number,
+            &comparison.name,
+            &comparison.treatment,
+        ))
+        .show(ui, |ui| {
+            ui.horizontal_top(|ui| {
+                dot_plot::show(ui, &dots, axis);
+                ui.add_space(theme::SECTION_SPACING);
+                comparison_table(ui, comparison);
+            });
+        });
+}
+
+fn comparison_table(ui: &mut Ui, comparison: &Comparison) {
+    let id = (
+        "table",
+        comparison.number,
+        &comparison.name,
+        &comparison.treatment,
+    );
+    Grid::new(id).spacing([18.0, 8.0]).show(ui, |ui| {
+        let headings = [
+            String::new(),
+            "n".to_owned(),
+            tr!("overview.mean"),
+            "SEM".to_owned(),
+            "SD".to_owned(),
+            tr!("overview.responding"),
+        ];
+        for heading in headings {
+            atoms::weak_text(ui, heading);
+        }
+        ui.end_row();
+        for group in &comparison.groups {
+            let measurements = tr!("overview.count", count = group.measurements);
+            ui.label(theme::strong_body(present::group_name(group)))
+                .on_hover_text(measurements);
+            let Some(statistics) = group.statistics() else {
+                atoms::weak_text(ui, "–".to_owned());
+                atoms::weak_text(ui, tr!("overview.animal_missing"));
+                ui.end_row();
+                continue;
+            };
+            let percent = |value: Option<f64>| {
+                value.map_or_else(
+                    || "–".to_owned(),
+                    |value| tr!("chart.amplitude", amplitude = value : {:.1}),
+                )
+            };
+            ui.label(statistics.count.to_string());
+            ui.label(theme::strong_body(percent(Some(statistics.mean))));
+            ui.label(percent(statistics.error()));
+            ui.label(percent(statistics.deviation));
+            ui.label(percent(group.responding()));
+            ui.end_row();
+        }
+    });
 }

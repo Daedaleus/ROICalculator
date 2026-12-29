@@ -8,11 +8,12 @@ use super::history::{Decisions, History};
 use super::worker::Message;
 use crate::evaluation::{
     Application, ApplicationNumber, ApplicationReport, Correction, Corrections, Details,
-    EvaluationError, ExclusionReason, Labels, Measurement, Report, Roi, RoiNumber, RoiResult,
-    RowRange, RowRangeError, evaluate,
+    EvaluationError, ExclusionReason, Fingerprint, Labels, Measurement, Report, Roi, RoiNumber,
+    RoiResult, RowRange, RowRangeError, evaluate,
 };
 use crate::figure::FigureError;
-use crate::saved::{ApplicationInput, SavedEvaluation, SavedEvaluations, Source};
+use crate::overview::Selection;
+use crate::saved::{ApplicationInput, SavedEvaluation, SavedEvaluations, SavedResults, Source};
 use crate::settings::Settings;
 use crate::workbook::{ReadError, WriteError};
 use crate::{present, tr};
@@ -145,6 +146,9 @@ pub struct State {
     report: Option<Report>,
     /// The page to save results is open.
     exporting: bool,
+    /// The page to compare all measurements is open.
+    comparing: bool,
+    pub selection: Selection,
     /// What the chart shows beside the focused ROI.
     pub visible: Visible,
     /// Files of the last export.
@@ -170,6 +174,8 @@ pub enum Page {
     Start,
     Review,
     Export,
+    /// All measurements compared.
+    Overview,
 }
 
 impl Default for State {
@@ -190,6 +196,8 @@ impl State {
             results: Vec::new(),
             report: None,
             exporting: false,
+            comparing: false,
+            selection: Selection::default(),
             visible: Visible {
                 others: true,
                 mean: true,
@@ -209,6 +217,7 @@ impl State {
 
     pub fn page(&self) -> Page {
         match self.loaded {
+            None if self.comparing => Page::Overview,
             None => Page::Start,
             Some(_) if self.exporting => Page::Export,
             Some(_) => Page::Review,
@@ -221,6 +230,21 @@ impl State {
         self.placing = None;
         self.exported.clear();
         self.failure = None;
+    }
+
+    /// Opens or leaves the page to compare all measurements.
+    pub fn set_comparing(&mut self, comparing: bool) {
+        self.comparing = comparing;
+        self.failure = None;
+    }
+
+    pub fn set_compared(&mut self, measurement: Fingerprint, compared: bool) {
+        self.saved.set_compared(measurement, compared);
+    }
+
+    /// All evaluations, also those whose file is not known.
+    pub fn evaluations(&self) -> impl Iterator<Item = (Fingerprint, &SavedEvaluation)> {
+        self.saved.all()
     }
 
     pub fn set_labels(&mut self, labels: Labels) {
@@ -267,10 +291,11 @@ impl State {
     pub fn close(&mut self) {
         self.remember();
         let inputs = std::mem::take(&mut self.inputs);
-        let visible = self.visible;
+        let (visible, selection) = (self.visible, self.selection);
         *self = Self::new(std::mem::take(&mut self.saved), self.response_limit);
         self.inputs = inputs;
         self.visible = visible;
+        self.selection = selection;
     }
 
     /// All evaluations including the current one.
@@ -290,6 +315,8 @@ impl State {
 
     fn remember(&mut self) {
         if let Some(loaded) = &self.loaded {
+            let fingerprint = loaded.measurement.fingerprint();
+            let before = self.saved.get(fingerprint);
             let evaluation = SavedEvaluation {
                 applications: self.inputs.clone(),
                 excluded: loaded.excluded.clone(),
@@ -301,9 +328,10 @@ impl State {
                     rois: loaded.measurement.rois.len(),
                     exported: loaded.exported,
                 }),
+                results: self.report.as_ref().map(SavedResults::new),
+                not_compared: before.is_some_and(|before| before.not_compared),
             };
-            self.saved
-                .store(loaded.measurement.fingerprint(), evaluation);
+            self.saved.store(fingerprint, evaluation);
         }
     }
 
@@ -577,6 +605,7 @@ impl State {
                 self.remember();
                 self.placing = None;
                 self.exporting = false;
+                self.comparing = false;
                 let saved = self.saved.get(measurement.fingerprint()).cloned();
                 // Without saved ones the inputs stay: measurements in a row
                 // often have the same applications.

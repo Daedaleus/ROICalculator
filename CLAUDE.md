@@ -35,9 +35,10 @@ point inwards: `app` > `workbook` > `evaluation`.
 | `figure/` | Image of the mean signal or one ROI: `svg` draws it, `scale_bar` finds its place, PNG is rendered from the same drawing |
 | `present` | Display texts for results and errors |
 | `presets` | Own texts to choose from, for each field; stored with the settings |
+| `overview` | All saved evaluations compared by group, sex or type, with cells, slices or animals as n |
 | `update` | Newest released version, asked only on request |
 | `settings`, `saved`, `i18n` | Stored settings and evaluations (both versioned), languages and `tr!` |
-| `app/` | Interface after Atomic Design: `theme` (tokens, light and dark), `atoms`, `molecules`, `organisms`, `pages`; `preview` (image before saving), `chart` (signal over time), `state`, `worker` (background thread), `update_check`, `example` (generated data), `screenshot`. egui only here |
+| `app/` | Interface after Atomic Design: `theme` (tokens, light and dark), `atoms`, `molecules`, `organisms`, `pages`; `preview` (image before saving), `history` (undo and redo), `dot_plot` (values of groups side by side), `chart` (signal over time), `state`, `worker` (background thread), `update_check`, `example` (generated data), `screenshot`. egui only here |
 | `testutil` | Generated tables and values for tests |
 
 Errors are enums with `thiserror`, technical and English; `present` translates

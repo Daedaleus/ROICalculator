@@ -53,7 +53,20 @@ fn every_page_can_be_drawn() {
     assert_eq!(start.recent().count(), 1);
     let mut incomplete = example::state();
     incomplete.set_application_count(3);
-    for state in [&review, &export, &start, &incomplete, &State::default()] {
+    let overview = example::overview();
+    assert_eq!(overview.page(), Page::Overview);
+    let mut empty = State::default();
+    empty.set_comparing(true);
+    let pages = [
+        &review,
+        &export,
+        &start,
+        &incomplete,
+        &overview,
+        &empty,
+        &State::default(),
+    ];
+    for state in pages {
         for dark in [false, true] {
             for width in [theme::MIN_WINDOW_SIZE[0], 1600.0] {
                 assert!(draw(state, dark, width).len() > 5);
@@ -206,6 +219,11 @@ impl Window {
             Some(Action::SetReason(roi, reason)) => self.state.set_reason(roi, reason),
             Some(Action::SetInput(application, input)) => {
                 self.state.set_input(application, input);
+            }
+            Some(Action::Compare(selection)) => self.state.selection = selection,
+            Some(Action::SetComparing(comparing)) => self.state.set_comparing(comparing),
+            Some(Action::SetCompared(measurement, compared)) => {
+                self.state.set_compared(measurement, compared);
             }
             Some(Action::Undo) => self.state.undo(),
             Some(Action::Redo) => self.state.redo(),
@@ -415,4 +433,25 @@ fn the_list_follows_the_keyboard() {
         window.shapes();
     }
     assert!(shows(&mut window, "60"));
+}
+
+#[test]
+fn measurements_are_compared_on_their_own_page() {
+    let mut state = example::overview();
+    state.set_comparing(false);
+    let mut window = Window::new(state);
+    window.click_text("Alle Messungen vergleichen");
+    let shows = |window: &mut Window, wanted: &str| {
+        let texts = texts_above(window.shapes(), f32::INFINITY);
+        texts.iter().any(|(text, _)| text == wanted)
+    };
+    assert!(shows(&mut window, "36"), "three measurements with 12 cells");
+    window.click_text("Tiere");
+    assert!(shows(&mut window, "3") && !shows(&mut window, "36"));
+
+    let (measurement, _) = window.state.evaluations().next().unwrap();
+    window.state.set_compared(measurement, false);
+    assert!(shows(&mut window, "2"));
+    window.click_text("← Messungen");
+    assert_eq!(window.state.page(), Page::Start);
 }

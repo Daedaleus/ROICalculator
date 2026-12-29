@@ -3,6 +3,7 @@
 //! - `theme`: design tokens (sizes, fonts, colours of the light and dark mode)
 //! - `atoms`, `molecules`, `organisms`, `pages`: building blocks, small to large
 //! - `chart`: signal over time with the evaluated ranges
+//! - `dot_plot`: values of several groups side by side
 //! - `example`: generated data for the screenshot
 //! - `history`: steps to undo and redo
 //! - `preview`: image for papers before it is saved
@@ -13,6 +14,7 @@
 
 mod atoms;
 mod chart;
+mod dot_plot;
 mod example;
 mod history;
 mod molecules;
@@ -186,6 +188,11 @@ impl RoiCalculator {
                 self.preview.clear();
                 self.state.set_exporting(exporting);
             }
+            Action::SetComparing(comparing) => self.state.set_comparing(comparing),
+            Action::SetCompared(measurement, compared) => {
+                self.state.set_compared(measurement, compared);
+            }
+            Action::Compare(selection) => self.state.selection = selection,
             Action::SetPresets(presets) => self.settings.presets = presets,
             Action::SetLabels(labels) => self.state.set_labels(labels),
             Action::ToggleRoi(roi) => self.state.toggle_roi(roi),
@@ -374,6 +381,9 @@ impl eframe::App for RoiCalculator {
             if let Some(scene) = screenshot.advance(ui.ctx(), ready) {
                 ui.ctx().set_theme(scene.theme);
                 self.preview.clear();
+                if scene.page == Page::Overview {
+                    self.state = example::overview();
+                }
                 self.state.set_exporting(scene.page == Page::Export);
             }
         }

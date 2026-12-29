@@ -27,6 +27,7 @@ pub fn show(
     let action = match (state.page(), state.loaded()) {
         (Page::Review, Some(loaded)) => review(ui, state, loaded, settings, update),
         (Page::Export, Some(loaded)) => export(ui, state, loaded, settings, preview, update),
+        (Page::Overview, _) => overview(ui, state, settings, update),
         _ => start(ui, state, settings, update),
     };
     if ui.input(|input| !input.raw.hovered_files.is_empty()) {
@@ -89,6 +90,9 @@ fn start(ui: &mut Ui, state: &State, settings: &Settings, update: UpdateStatus) 
                     return;
                 }
                 atoms::weak_text(ui, tr!("saved.help"));
+                if ui.button(tr!("overview.open")).clicked() {
+                    action = Some(Action::SetComparing(true));
+                }
                 ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                     action = organisms::recent(ui, state).or(action.take());
                 });
@@ -301,6 +305,51 @@ fn export(
         .show(ui, |ui| {
             ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
                 action = organisms::figure(ui, loaded, settings.figure, preview).or(action.take());
+            });
+        });
+    action
+}
+
+fn overview(
+    ui: &mut Ui,
+    state: &State,
+    settings: &Settings,
+    update: UpdateStatus,
+) -> Option<Action> {
+    let colors = theme::palette(ui);
+    let mut action = None;
+    Panel::top("header")
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(header_frame(colors.header))
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    action = organisms::settings_menu(ui, settings, update);
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        if back(ui, tr!("file.others")) {
+                            action = Some(Action::SetComparing(false));
+                        }
+                        let title = theme::strong(tr!("overview.title"), 18.0);
+                        ui.label(title.color(colors.header_text));
+                    });
+                });
+            });
+        });
+    Panel::left("measurements")
+        .exact_size(theme::ROI_LIST_WIDTH)
+        .resizable(false)
+        .show_separator_line(false)
+        .frame(panel_frame(colors.side).inner_margin(Margin::symmetric(10, 16)))
+        .show(ui, |ui| {
+            action = organisms::compared_measurements(ui, state).or(action.take());
+        });
+    CentralPanel::default()
+        .frame(panel_frame(colors.page))
+        .show(ui, |ui| {
+            ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
+                organisms::job_status(ui, state);
+                action = organisms::comparisons(ui, state).or(action.take());
             });
         });
     action

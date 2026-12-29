@@ -23,6 +23,8 @@ fn evaluation(name: &str) -> SavedEvaluation {
         labels: Labels::default(),
         exclusion_reasons: ExclusionReasons::new(),
         source: None,
+        results: None,
+        not_compared: false,
     }
 }
 
@@ -143,4 +145,20 @@ fn a_file_alone_is_not_an_evaluation() {
     let mut saved = SavedEvaluations::default();
     saved.store(fingerprint(1.0), opened);
     assert_eq!(saved.recent().count(), 0);
+}
+
+#[test]
+fn results_are_stored() {
+    let mut saved = SavedEvaluations::default();
+    let evaluated = SavedEvaluation {
+        results: Some(SavedResults::new(&crate::testutil::report())),
+        ..evaluation("A")
+    };
+    saved.store(fingerprint(1.0), evaluated);
+    saved.set_compared(fingerprint(1.0), false);
+    let text = serde_json::to_string(&saved).unwrap();
+    let end = r#""results":{"response_limit":0.0,"amplitudes":[[100.0,300.0],[0.0,0.0]]},"not_compared":true}]]}"#;
+    assert!(text.ends_with(end), "{text}");
+    let restored: SavedEvaluations = serde_json::from_str(&text).unwrap();
+    assert_eq!(restored, saved);
 }
