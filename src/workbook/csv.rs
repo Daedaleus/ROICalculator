@@ -125,7 +125,7 @@ fn flag(value: bool) -> &'static str {
 }
 
 /// Name of the file beside the Excel file `workbook`. Measurements added to it
-/// later get their own file with their name.
+/// got their own file with their name until version 0.6.
 pub fn file_name(workbook: &str, added: Option<&str>) -> String {
     let path = Path::new(workbook);
     let extension = path.extension().unwrap_or_default();
@@ -149,11 +149,42 @@ pub fn is_long_table(content: &str) -> bool {
     content.lines().next().is_some_and(is_header)
 }
 
-/// Whether the content is a file of this program for the same measurement.
-pub fn is_same_measurement(content: &str, measurement: &str) -> bool {
-    let mut lines = content.lines();
-    let first = format!("{},", text(measurement));
-    lines.next().is_some_and(is_header) && lines.next().is_some_and(|line| line.starts_with(&first))
+/// Whether the content is a file of this program for this measurement alone.
+pub fn contains_only(content: &str, measurement: &str) -> bool {
+    let mut rows = records(content).skip(1).peekable();
+    let first = first_column(measurement);
+    is_long_table(content) && rows.peek().is_some() && rows.all(|row| row.starts_with(&first))
+}
+
+/// Content of a file with the rows of `table` below its own; those of the same
+/// measurement are replaced. Rows of earlier versions get the columns they do
+/// not have yet, without values. `None` if the file is not of this program.
+pub fn extended(content: &str, measurement: &str, table: &str) -> Option<String> {
+    let header = content.lines().next().filter(|line| is_header(line))?;
+    let columns = |header: &str| header.split(',').count();
+    let padding = format!(",{MISSING}").repeat(columns(HEADER) - columns(header));
+    let first = first_column(measurement);
+    let mut extended = format!("{HEADER}\n");
+    let rows = records(content).skip(1);
+    for row in rows.filter(|row| !row.is_empty() && !row.starts_with(&first)) {
+        extended.push_str(&format!("{row}{padding}\n"));
+    }
+    extended.extend(records(table).skip(1).map(|row| format!("{row}\n")));
+    Some(extended)
+}
+
+fn first_column(measurement: &str) -> String {
+    format!("{},", text(measurement))
+}
+
+/// Rows without their line ends. A line end between quotes belongs to a text.
+fn records(content: &str) -> impl Iterator<Item = &str> {
+    let mut quoted = false;
+    let records = content.split_terminator(move |character| {
+        quoted ^= character == '"';
+        character == '\n' && !quoted
+    });
+    records.map(|record| record.strip_suffix('\r').unwrap_or(record))
 }
 
 #[cfg(test)]

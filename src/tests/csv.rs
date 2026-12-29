@@ -102,10 +102,32 @@ fn names_match_the_excel_file() {
 fn files_of_this_program_are_recognised() {
     let table = long_table(&report(), "a, b", &Details::default());
     assert!(is_long_table(&table));
-    assert!(is_same_measurement(&table, "a, b"));
-    assert!(!is_same_measurement(&table, "a"));
+    assert!(contains_only(&table, "a, b"));
+    assert!(!contains_only(&table, "a"));
     // Files of earlier versions have fewer columns.
     let earlier = table.replace(",time_to_peak_s,duration_s,percent_of_first", "");
-    assert!(is_long_table(&earlier) && is_same_measurement(&earlier, "a, b"));
-    assert!(!is_long_table("measurement,value\n") && !is_same_measurement("", "a"));
+    assert!(is_long_table(&earlier) && contains_only(&earlier, "a, b"));
+    assert!(!is_long_table("measurement,value\n") && !contains_only("", "a"));
+}
+
+#[test]
+fn rows_of_earlier_versions_get_the_new_columns() {
+    let former = FORMER_HEADERS[0];
+    let content = format!("{former}\r\n\"a\nb\",1\r\nexperiment 1,2\r\nc,3");
+    let table = format!("{HEADER}\nexperiment 1,4\n");
+    assert_eq!(
+        extended(&content, "experiment 1", &table).unwrap(),
+        format!("{HEADER}\n\"a\nb\",1,NA,NA,NA\nc,3,NA,NA,NA\nexperiment 1,4\n")
+    );
+    assert_eq!(extended("a,b\n1,2\n", "experiment 1", &table), None);
+}
+
+#[test]
+fn a_file_with_several_measurements_is_not_one_of_them() {
+    let table = long_table(&report(), "experiment 1", &details());
+    assert!(contains_only(&table, "experiment 1"));
+    let other = long_table(&report(), "experiment 2", &details());
+    let both = extended(&table, "experiment 2", &other).unwrap();
+    assert!(!contains_only(&both, "experiment 1"));
+    assert!(!contains_only(&both, "experiment 2"));
 }

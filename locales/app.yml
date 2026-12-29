@@ -399,8 +399,8 @@ results.append:
   de: "An Ergebnisdatei anhängen"
   en: "Add to results file"
 results.append_help:
-  de: "Ergänzt eine früher exportierte Datei mit denselben Applikationen um diese Messung und speichert daneben ihre CSV-Datei."
-  en: "Adds this measurement to a file exported before with the same applications and saves its CSV file beside it."
+  de: "Ergänzt eine früher exportierte Datei mit denselben Applikationen um diese Messung, auch ihre CSV-Datei (_long.csv)."
+  en: "Adds this measurement to a file exported before with the same applications, also to its CSV file (_long.csv)."
 results.application:
   de: "%{application} (Zeilen %{start}–%{end}): mittlere Amplitude %{amplitude} %"
   en: "%{application} (rows %{start}–%{end}): mean amplitude %{amplitude} %"

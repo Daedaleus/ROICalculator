@@ -27,32 +27,72 @@ pub(super) fn save(
     export: Export,
 ) -> Result<Vec<PathBuf>, WriteError> {
     let measurement = write::measurement_name(input);
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let added = (export == Export::Added).then_some(measurement.as_str());
-    let table_path = path.with_file_name(csv::file_name(&name, added));
-    let replaces_workbook = export == Export::New && path.exists();
-    if !may_replace(&table_path, &measurement, replaces_workbook)? {
-        return Err(WriteError::OtherTable { path: table_path });
-    }
-    let table = csv::long_table(report, &measurement, details).into_bytes();
-    save_together(&[(&table_path, table), (path, workbook)])?;
+    let table = csv::long_table(report, &measurement, details);
+    let (table_path, table) = match export {
+        Export::New => replaced_table(path, &measurement, table)?,
+        Export::Added => extended_table(path, &measurement, table)?,
+    };
+    save_together(&[(&table_path, table.into_bytes()), (path, workbook)])?;
     Ok(vec![path.to_owned(), table_path])
 }
 
-/// Never replaces a text file of somebody else, or of another measurement
+/// Never replaces a text file of somebody else, or of other measurements
 /// without asking.
-fn may_replace(path: &Path, measurement: &str, confirmed: bool) -> io::Result<bool> {
-    let content = match std::fs::read(path) {
-        Ok(content) => content,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(true),
-        Err(error) => return Err(error),
+fn replaced_table(
+    workbook: &Path,
+    measurement: &str,
+    table: String,
+) -> Result<(PathBuf, String), WriteError> {
+    let path = beside(workbook, None);
+    let may_replace = match existing(&path)? {
+        None => true,
+        Some(content) if workbook.exists() => csv::is_long_table(&content),
+        Some(content) => csv::contains_only(&content, measurement),
     };
-    let content = String::from_utf8_lossy(&content);
-    Ok(if confirmed {
-        csv::is_long_table(&content)
+    if may_replace {
+        Ok((path, table))
     } else {
-        csv::is_same_measurement(&content, measurement)
-    })
+        Err(WriteError::OtherTable { path })
+    }
+}
+
+/// The text file of the export with the rows of a further measurement.
+fn extended_table(
+    workbook: &Path,
+    measurement: &str,
+    table: String,
+) -> Result<(PathBuf, String), WriteError> {
+    // Versions up to 0.6 saved a file for each measurement added. If this one
+    // has such a file, it must not be in both: scripts would count it twice.
+    let own = beside(workbook, Some(measurement));
+    if existing(&own)?.is_some_and(|content| csv::contains_only(&content, measurement)) {
+        return Ok((own, table));
+    }
+    let path = beside(workbook, None);
+    match existing(&path)? {
+        None => Ok((path, table)),
+        Some(content) => match csv::extended(&content, measurement, &table) {
+            Some(table) => Ok((path, table)),
+            None => Err(WriteError::OtherTable { path }),
+        },
+    }
+}
+
+fn beside(workbook: &Path, added: Option<&str>) -> PathBuf {
+    let name = workbook.file_name().unwrap_or_default().to_string_lossy();
+    workbook.with_file_name(csv::file_name(&name, added))
+}
+
+/// Content of a file, if there is one. Text files of the program are UTF-8; an
+/// unreadable character makes sure that others are not taken for one.
+fn existing(path: &Path) -> io::Result<Option<String>> {
+    match std::fs::read(path) {
+        Ok(content) => Ok(Some(
+            String::from_utf8(content).unwrap_or_else(|_| char::REPLACEMENT_CHARACTER.into()),
+        )),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
 /// Saves all files or none: each is complete before it replaces an earlier one,

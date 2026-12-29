@@ -52,7 +52,7 @@ fn measurements_are_below_each_other() {
     assert_eq!(formulas[4], "AVERAGE('Results'!E5:E6)");
 
     let files = std::fs::read_dir(directory.path()).unwrap().count();
-    assert_eq!(files, 3, "no temporary file is left");
+    assert_eq!(files, 2, "no temporary file is left");
 }
 
 #[test]
