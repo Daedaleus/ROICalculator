@@ -1,7 +1,7 @@
 //! Every value as a dot, side by side for each group, with mean and standard
 //! error.
 
-use eframe::egui::{Align2, FontId, Pos2, Rect, Sense, Stroke, Ui, pos2, vec2};
+use eframe::egui::{Align2, FontId, Painter, Pos2, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
 
 use super::theme::{self, Palette};
 use crate::evaluation::Statistics;
@@ -55,100 +55,175 @@ fn step(span: f64) -> f64 {
     factor.unwrap_or(10.0) * power
 }
 
-pub fn show(ui: &mut Ui, groups: &[Dots], axis: Axis) {
-    let colors = theme::palette(ui);
-    let width = AXIS_WIDTH + GROUP_WIDTH * groups.len() as f32;
-    let width = width.min(ui.available_width());
-    let (area, response) = ui.allocate_exact_size(vec2(width, HEIGHT), Sense::hover());
-    let plot = Rect::from_min_max(
-        area.min + vec2(AXIS_WIDTH, 8.0),
-        area.max - vec2(0.0, NAME_HEIGHT),
-    );
-    let y = |value: f64| {
-        plot.bottom() - ((value - axis.low) / (axis.high - axis.low)) as f32 * plot.height()
-    };
-    draw_axis(ui, plot, axis, y);
+/// Axis and names of the columns.
+struct Plot<'a> {
+    area: Rect,
+    axis: Axis,
+    columns: usize,
+    response: Response,
+    painter: Painter,
+    colors: &'a Palette,
+}
 
-    let column = plot.width() / groups.len().max(1) as f32;
-    let pointer = response.hover_pos();
-    let mut hovered: Option<(f32, String)> = None;
+impl Plot<'_> {
+    fn new<'n>(ui: &mut Ui, names: impl ExactSizeIterator<Item = &'n str>, axis: Axis) -> Self {
+        let columns = names.len().max(1);
+        let width = AXIS_WIDTH + GROUP_WIDTH * columns as f32;
+        let size = vec2(width.min(ui.available_width()), HEIGHT);
+        let (whole, response) = ui.allocate_exact_size(size, Sense::hover());
+        let plot = Self {
+            area: Rect::from_min_max(
+                whole.min + vec2(AXIS_WIDTH, 8.0),
+                whole.max - vec2(0.0, NAME_HEIGHT),
+            ),
+            axis,
+            columns,
+            response,
+            painter: ui.painter().clone(),
+            colors: theme::palette(ui),
+        };
+        plot.draw_axis();
+        for (index, name) in names.enumerate() {
+            let center = pos2(plot.x(index), plot.area.bottom() + 0.5 * NAME_HEIGHT);
+            let area = Rect::from_center_size(center, vec2(plot.column_width(), NAME_HEIGHT));
+            plot.painter.with_clip_rect(area).text(
+                center,
+                Align2::CENTER_CENTER,
+                name,
+                FontId::proportional(theme::BODY_SIZE),
+                plot.colors.text,
+            );
+        }
+        plot
+    }
+
+    fn column_width(&self) -> f32 {
+        self.area.width() / self.columns as f32
+    }
+
+    /// Center of a column.
+    fn x(&self, column: usize) -> f32 {
+        self.area.left() + (column as f32 + 0.5) * self.column_width()
+    }
+
+    fn y(&self, value: f64) -> f32 {
+        let share = (value - self.axis.low) / (self.axis.high - self.axis.low);
+        self.area.bottom() - share as f32 * self.area.height()
+    }
+
+    fn draw_axis(&self) {
+        let Axis { low, high, step } = self.axis;
+        let lines = ((high - low) / step).round() as usize;
+        for line in 0..=lines {
+            let value = low + line as f64 * step;
+            let strength = if value == 0.0 { 1.0 } else { 0.4 };
+            let stroke = Stroke::new(1.0, self.colors.line.gamma_multiply(strength));
+            self.painter
+                .hline(self.area.x_range(), self.y(value), stroke);
+            self.painter.text(
+                pos2(self.area.left() - 8.0, self.y(value)),
+                Align2::RIGHT_CENTER,
+                format!("{value:.0} %"),
+                FontId::proportional(12.5),
+                self.colors.weak_text,
+            );
+        }
+    }
+
+    /// Mean and standard error of a column.
+    fn draw_mean(&self, column: usize, values: &[f64]) {
+        let Some(statistics) = Statistics::of(values) else {
+            return;
+        };
+        let (center, mean) = (self.x(column), statistics.mean);
+        let stroke = Stroke::new(theme::MEAN_LINE_WIDTH, self.colors.accent);
+        let line = |half: f32, value: f64| {
+            let y = self.y(value);
+            self.painter.hline(center - half..=center + half, y, stroke);
+        };
+        line(26.0, mean);
+        if let Some(error) = statistics.error() {
+            line(8.0, mean + error);
+            line(8.0, mean - error);
+            let ends = self.y(mean + error)..=self.y(mean - error);
+            self.painter.vline(center, ends, stroke);
+        }
+    }
+
+    /// Shows the text of the point nearest to the pointer.
+    fn show_nearest<'t>(self, points: impl Iterator<Item = (Pos2, &'t str)>) {
+        let Some(pointer) = self.response.hover_pos() else {
+            return;
+        };
+        let nearest = points
+            .map(|(point, text)| (pointer.distance(point), text))
+            .filter(|(distance, _)| *distance < HOVER_DISTANCE)
+            .min_by(|(a, _), (b, _)| a.total_cmp(b));
+        if let Some((_, text)) = nearest {
+            self.response.on_hover_text_at_pointer(text);
+        }
+    }
+}
+
+/// The values of each group as dots beside each other.
+pub fn show(ui: &mut Ui, groups: &[Dots], axis: Axis) {
+    let plot = Plot::new(ui, groups.iter().map(|group| &*group.name), axis);
+    let spread = SPREAD.min(plot.column_width());
+    let mut points = Vec::new();
     for (index, group) in groups.iter().enumerate() {
-        let center = plot.left() + (index as f32 + 0.5) * column;
-        let name = Rect::from_center_size(
-            pos2(center, plot.bottom() + 0.5 * NAME_HEIGHT),
-            vec2(column, NAME_HEIGHT),
-        );
-        ui.painter().with_clip_rect(name).text(
-            name.center(),
-            Align2::CENTER_CENTER,
-            &group.name,
-            FontId::proportional(theme::BODY_SIZE),
-            colors.text,
-        );
         let radius = if group.values.len() > MANY {
             0.65 * DOT_RADIUS
         } else {
             DOT_RADIUS
         };
         for (number, (value, text)) in group.values.iter().enumerate() {
-            let dot = pos2(center + SPREAD.min(column) * offset(number), y(*value));
-            let color = colors.weak_text.gamma_multiply(0.55);
-            ui.painter().circle_filled(dot, radius, color);
-            let distance = pointer.map_or(f32::INFINITY, |pointer| pointer.distance(dot));
-            let nearest = hovered.as_ref().map_or(HOVER_DISTANCE, |(d, _)| *d);
-            if distance < nearest {
-                hovered = Some((distance, text.clone()));
-            }
+            let dot = pos2(plot.x(index) + spread * offset(number), plot.y(*value));
+            let color = plot.colors.weak_text.gamma_multiply(0.55);
+            plot.painter.circle_filled(dot, radius, color);
+            points.push((dot, &**text));
         }
         let values: Vec<f64> = group.values.iter().map(|(value, _)| *value).collect();
-        if let Some(statistics) = Statistics::of(&values) {
-            draw_mean(ui, center, &statistics, y, colors);
+        plot.draw_mean(index, &values);
+    }
+    plot.show_nearest(points.into_iter());
+}
+
+/// One value per column for the same cell.
+pub struct Line {
+    pub name: String,
+    pub values: Vec<f64>,
+    /// The ROI the user looks at.
+    pub focused: bool,
+}
+
+/// How each cell changes from column to column.
+pub fn show_lines(ui: &mut Ui, columns: &[String], lines: &[Line], axis: Axis) {
+    let plot = Plot::new(ui, columns.iter().map(|name| &**name), axis);
+    let mut points = Vec::new();
+    // The focused one last, above the others.
+    let (focused, others): (Vec<&Line>, Vec<&Line>) = lines.iter().partition(|line| line.focused);
+    for line in others.into_iter().chain(focused) {
+        let (color, width) = if line.focused {
+            (plot.colors.focused, theme::FOCUSED_LINE_WIDTH)
+        } else {
+            let color = plot.colors.weak_text.gamma_multiply(0.45);
+            (color, theme::ROI_LINE_WIDTH)
+        };
+        let positions = line.values.iter().enumerate();
+        let positions = positions.map(|(column, value)| pos2(plot.x(column), plot.y(*value)));
+        let positions: Vec<Pos2> = positions.collect();
+        plot.painter
+            .line(positions.clone(), Stroke::new(width, color));
+        for point in positions {
+            plot.painter.circle_filled(point, DOT_RADIUS, color);
+            points.push((point, &*line.name));
         }
     }
-    if let Some((_, text)) = hovered {
-        response.on_hover_text_at_pointer(text);
+    for column in 0..columns.len() {
+        let values = lines.iter().filter_map(|line| line.values.get(column));
+        plot.draw_mean(column, &values.copied().collect::<Vec<_>>());
     }
-}
-
-fn draw_axis(ui: &Ui, plot: Rect, axis: Axis, y: impl Fn(f64) -> f32) {
-    let colors = theme::palette(ui);
-    let Axis { low, high, step } = axis;
-    let lines = ((high - low) / step).round() as usize;
-    for line in 0..=lines {
-        let value = low + line as f64 * step;
-        let strength = if value == 0.0 { 1.0 } else { 0.4 };
-        let stroke = Stroke::new(1.0, colors.line.gamma_multiply(strength));
-        ui.painter().hline(plot.x_range(), y(value), stroke);
-        ui.painter().text(
-            pos2(plot.left() - 8.0, y(value)),
-            Align2::RIGHT_CENTER,
-            format!("{value:.0} %"),
-            FontId::proportional(12.5),
-            colors.weak_text,
-        );
-    }
-}
-
-fn draw_mean(
-    ui: &Ui,
-    center: f32,
-    statistics: &Statistics,
-    y: impl Fn(f64) -> f32,
-    colors: &Palette,
-) {
-    let stroke = Stroke::new(theme::MEAN_LINE_WIDTH, colors.accent);
-    let line = |half: f32, value: f64| {
-        let points = [pos2(center - half, y(value)), pos2(center + half, y(value))];
-        ui.painter().line_segment(points, stroke);
-    };
-    line(26.0, statistics.mean);
-    if let Some(error) = statistics.error() {
-        let (top, bottom) = (statistics.mean + error, statistics.mean - error);
-        line(8.0, top);
-        line(8.0, bottom);
-        let points: [Pos2; 2] = [pos2(center, y(top)), pos2(center, y(bottom))];
-        ui.painter().line_segment(points, stroke);
-    }
+    plot.show_nearest(points.into_iter());
 }
 
 /// Spreads the dots evenly, always in the same way: from -0.5 to 0.5.

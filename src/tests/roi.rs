@@ -175,3 +175,10 @@ fn a_peak_within_the_noise_has_no_duration() {
     assert_eq!(result.time_to_peak(), Some(10.0));
     assert_eq!(result.duration(), None);
 }
+
+#[test]
+fn compared_with_the_first_response() {
+    assert_eq!(percent_of_first(30.0, 40.0), Some(75.0));
+    assert_eq!(percent_of_first(0.0, 40.0), Some(0.0));
+    assert_eq!(percent_of_first(30.0, 0.0), None, "no reference");
+}

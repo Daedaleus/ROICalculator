@@ -8,7 +8,7 @@ use eframe::egui::{
 };
 
 use super::chart::{ChartEvent, Focused, View};
-use super::dot_plot::{self, Axis, Dots};
+use super::dot_plot::{self, Axis, Dots, Line};
 use super::molecules::{ApplicationChange, RoiRow, RoiRowEvent};
 use super::preview::Preview;
 use super::state::{Focus, Loaded, MAX_APPLICATIONS, State, Visible};
@@ -16,15 +16,17 @@ use super::update_check::UpdateStatus;
 use super::{atoms, molecules, theme};
 use crate::evaluation::{
     ApplicationNumber, Correction, ExclusionReason, Fingerprint, Labels, RoiNumber, RowRange,
+    Statistics,
 };
 use crate::i18n::Language;
-use crate::overview::{self, Category, Comparison, Level, Selection};
+use crate::overview::{self, Category, Comparison, Level, Measure, Selection};
 use crate::presets::Presets;
 use crate::saved::{ApplicationInput, SavedEvaluation, Source};
 use crate::settings::{Appearance, FigureSettings, Settings};
 use crate::{present, tr};
 
 const GITHUB_LABEL: &str = "GitHub";
+const TABLE_SPACING: [f32; 2] = [18.0, 8.0];
 
 pub enum Action {
     SetLanguage(Language),
@@ -524,6 +526,11 @@ pub fn compared_measurements(ui: &mut Ui, state: &State) -> Option<Action> {
 pub fn comparisons(ui: &mut Ui, state: &State) -> Option<Action> {
     let mut selection = state.selection;
     ui.horizontal_wrapped(|ui| {
+        for measure in Measure::ALL {
+            let name = present::measure(measure);
+            ui.selectable_value(&mut selection.measure, measure, name);
+        }
+        ui.add_space(theme::SECTION_SPACING);
         ui.label(tr!("overview.by"));
         for category in Category::ALL {
             let name = present::category(category);
@@ -540,7 +547,11 @@ pub fn comparisons(ui: &mut Ui, state: &State) -> Option<Action> {
     if comparisons.is_empty() {
         atoms::weak_text(ui, tr!("overview.none"));
     } else {
-        atoms::weak_text(ui, tr!("overview.help"));
+        let help = match state.selection.measure {
+            Measure::Amplitude => tr!("overview.help"),
+            Measure::OfFirst => tr!("overview.of_first_help"),
+        };
+        atoms::weak_text(ui, help);
     }
     if let Some((low, high)) = overview::different_limits(evaluations()) {
         let text = tr!("overview.different_limits", low = low, high = high);
@@ -588,6 +599,35 @@ fn comparison(ui: &mut Ui, comparison: &Comparison, axis: Axis) {
         });
 }
 
+fn statistics_headings(ui: &mut Ui, further: Option<String>) {
+    let headings = [
+        String::new(),
+        "n".to_owned(),
+        tr!("overview.mean"),
+        "SEM".to_owned(),
+        "SD".to_owned(),
+    ];
+    for heading in headings.into_iter().chain(further) {
+        atoms::weak_text(ui, heading);
+    }
+    ui.end_row();
+}
+
+fn percent(value: Option<f64>) -> String {
+    value.map_or_else(
+        || "–".to_owned(),
+        |value| tr!("chart.amplitude", amplitude = value : {:.1}),
+    )
+}
+
+/// Everything about the values except their name.
+fn statistics_cells(ui: &mut Ui, statistics: &Statistics) {
+    ui.label(statistics.count.to_string());
+    ui.label(theme::strong_body(percent(Some(statistics.mean))));
+    ui.label(percent(statistics.error()));
+    ui.label(percent(statistics.deviation));
+}
+
 fn comparison_table(ui: &mut Ui, comparison: &Comparison) {
     let id = (
         "table",
@@ -595,41 +635,76 @@ fn comparison_table(ui: &mut Ui, comparison: &Comparison) {
         &comparison.name,
         &comparison.treatment,
     );
-    Grid::new(id).spacing([18.0, 8.0]).show(ui, |ui| {
-        let headings = [
-            String::new(),
-            "n".to_owned(),
-            tr!("overview.mean"),
-            "SEM".to_owned(),
-            "SD".to_owned(),
-            tr!("overview.responding"),
-        ];
-        for heading in headings {
-            atoms::weak_text(ui, heading);
-        }
-        ui.end_row();
+    Grid::new(id).spacing(TABLE_SPACING).show(ui, |ui| {
+        statistics_headings(ui, Some(tr!("overview.responding")));
         for group in &comparison.groups {
             let measurements = tr!("overview.count", count = group.measurements);
             ui.label(theme::strong_body(present::group_name(group)))
                 .on_hover_text(measurements);
-            let Some(statistics) = group.statistics() else {
+            if let Some(statistics) = group.statistics() {
+                statistics_cells(ui, &statistics);
+                ui.label(percent(group.responding()));
+            } else {
                 atoms::weak_text(ui, "–".to_owned());
-                atoms::weak_text(ui, tr!("overview.animal_missing"));
-                ui.end_row();
-                continue;
-            };
-            let percent = |value: Option<f64>| {
-                value.map_or_else(
-                    || "–".to_owned(),
-                    |value| tr!("chart.amplitude", amplitude = value : {:.1}),
-                )
-            };
-            ui.label(statistics.count.to_string());
-            ui.label(theme::strong_body(percent(Some(statistics.mean))));
-            ui.label(percent(statistics.error()));
-            ui.label(percent(statistics.deviation));
-            ui.label(percent(group.responding()));
+                if group.values.is_none() {
+                    atoms::weak_text(ui, tr!("overview.animal_missing"));
+                }
+            }
             ui.end_row();
         }
+    });
+}
+
+/// Every cell in percent of its first response, if there is more than one
+/// application.
+pub fn compared_with_first(ui: &mut Ui, state: &State, loaded: &Loaded) {
+    let Some(report) = state
+        .report()
+        .filter(|report| report.applications.len() > 1)
+    else {
+        return;
+    };
+    let applications = report.applications.iter();
+    let values: Vec<_> = applications.map(|a| report.percent_of_first(a)).collect();
+    let lines = report.rois.iter().enumerate().filter_map(|(index, roi)| {
+        let values = values.iter().map(|values| values[index]);
+        Some(Line {
+            name: tr!("chart.roi", roi = roi.0),
+            values: values.collect::<Option<_>>()?,
+            focused: *roi == loaded.focused,
+        })
+    });
+    let lines: Vec<Line> = lines.collect();
+    ui.separator();
+    ui.heading(tr!("compared.title"));
+    atoms::weak_text(ui, tr!("compared.help"));
+    let (used, all) = (lines.len(), report.rois.len());
+    if used < all {
+        atoms::weak_text(ui, tr!("compared.missing", used = used, all = all));
+    }
+    if lines.is_empty() {
+        return;
+    }
+    let names = report.applications.iter();
+    let names = names.map(|a| present::application_title(&a.application));
+    let names: Vec<String> = names.collect();
+    let axis = Axis::of(lines.iter().flat_map(|line| line.values.iter().copied()));
+    ScrollArea::horizontal().id_salt("compared").show(ui, |ui| {
+        ui.horizontal_top(|ui| {
+            dot_plot::show_lines(ui, &names, &lines, axis);
+            ui.add_space(theme::SECTION_SPACING);
+            Grid::new("compared").spacing(TABLE_SPACING).show(ui, |ui| {
+                statistics_headings(ui, None);
+                // The first one is 100 % for every cell.
+                for (name, values) in names.iter().zip(&values).skip(1) {
+                    let values: Vec<f64> = values.iter().flatten().copied().collect();
+                    if let Some(statistics) = Statistics::of(&values) {
+                        ui.label(theme::strong_body(name));
+                        statistics_cells(ui, &statistics);
+                        ui.end_row();
+                    }
+                }
+            });
+        });
     });
 }

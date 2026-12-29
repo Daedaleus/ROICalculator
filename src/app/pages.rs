@@ -255,6 +255,7 @@ fn review(
                 action = organisms::applications(ui, state, &mut presets).or(action.take());
                 action = organisms::evaluation_settings(ui, state, settings.response_limit)
                     .or(action.take());
+                organisms::compared_with_first(ui, state, loaded);
             });
         });
     if presets != settings.presets {

@@ -33,7 +33,7 @@ pub use measurement::{Fingerprint, Measurement, TimeAxis};
 pub use report::{
     Application, ApplicationNumber, ApplicationReport, EvaluationError, Report, evaluate,
 };
-pub use roi::{Roi, RoiError, RoiNumber, RoiResult};
+pub use roi::{Roi, RoiError, RoiNumber, RoiResult, percent_of_first};
 pub use rows::{BASELINE_ROWS, FIRST_ROW, RowRange, RowRangeError};
 pub use statistics::Statistics;
 pub use trace::{Trace, TraceAxis, TracePoint, TraceSpan};

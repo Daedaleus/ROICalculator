@@ -12,6 +12,10 @@ use crate::presets::PresetField;
 
 /// Draws a page a few times without a screen.
 fn draw(state: &State, dark: bool, width: f32) -> Vec<egui::epaint::ClippedShape> {
+    draw_sized(state, dark, vec2(width, 700.0))
+}
+
+fn draw_sized(state: &State, dark: bool, size: egui::Vec2) -> Vec<egui::epaint::ClippedShape> {
     let ctx = Context::default();
     theme::install(&ctx);
     ctx.set_theme(if dark {
@@ -22,7 +26,7 @@ fn draw(state: &State, dark: bool, width: f32) -> Vec<egui::epaint::ClippedShape
     let (sender, shapes) = channel();
     for _ in 0..3 {
         let input = RawInput {
-            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), vec2(width, 700.0))),
+            screen_rect: Some(Rect::from_min_size(pos2(0.0, 0.0), size)),
             ..RawInput::default()
         };
         let output = ctx.run_ui(input, |ui| {
@@ -454,4 +458,22 @@ fn measurements_are_compared_on_their_own_page() {
     assert!(shows(&mut window, "2"));
     window.click_text("← Messungen");
     assert_eq!(window.state.page(), Page::Start);
+}
+
+#[test]
+fn applications_are_compared_below_the_results() {
+    let shows = |state: State| {
+        let texts = texts_above(draw_high(&state), f32::INFINITY);
+        let title = "Im Vergleich zur ersten Applikation";
+        texts.iter().any(|(text, _)| text == title)
+    };
+    assert!(shows(example::state()));
+    let mut single = example::state();
+    single.set_application_count(1);
+    assert!(!shows(single));
+}
+
+/// Draws the page without having to scroll.
+fn draw_high(state: &State) -> Vec<egui::epaint::ClippedShape> {
+    draw_sized(state, false, vec2(1280.0, 1600.0))
 }

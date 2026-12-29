@@ -239,3 +239,22 @@ fn times_are_in_the_rows_of_the_results() {
     assert_eq!(timing[2], ["experiment 1", "1", "10", "8", "", ""]);
     assert_eq!(timing[3], ["", "3", "", "", "", ""], "no response");
 }
+
+#[test]
+fn amplitudes_are_compared_with_the_first_application() {
+    let mut report = corrected_report();
+    let second = report.applications[1].results[0];
+    report.applications[1].results[0].amplitude = 25.0;
+    let (_directory, path) = written(&report);
+    let compared = rows(&path, COMPARED_SHEET);
+    assert_eq!(compared[0], ["Measurement", "ROIs", "Application 2"]);
+    assert_eq!(compared[1][2..], COMPARED_HEADERS);
+    assert_eq!(compared[2], ["experiment 1", "1", "25"]);
+    assert_eq!(compared[3], ["", "3", ""], "no response to the first one");
+
+    report.applications[1].results[0] = second;
+    report.applications.pop();
+    let (_directory, path) = written(&report);
+    let workbook = umya_spreadsheet::reader::xlsx::read(&path).unwrap();
+    assert!(workbook.sheet_by_name(COMPARED_SHEET).is_err());
+}

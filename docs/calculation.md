@@ -44,6 +44,12 @@ program finds the limits and the baseline itself:
 Divided by the base, like the amplitude, the AUC does not depend on how bright a
 cell is. Without times in the table it stays empty.
 
+### Comparison with OriginPro
+
+The area follows *Integrate Peaks* of the Peak Analyzer in OriginPro with the raw
+signal. To compare both, hold the mouse over the result of the chosen ROI: the
+program shows this area, too. Areas integrated by hand differ, most of all for weak or several peaks.
+
 ## Timing
 
 - **Time to peak:** seconds from the start row to the row of the peak.
@@ -55,8 +61,13 @@ ROIs without a response have no times. They are missing in the means, unlike for
 `norm Amp` and AUC, where they count as 0. Without times in the table both stay
 empty.
 
-### Comparison with OriginPro
+## Compared with the first application
 
-The area follows *Integrate Peaks* of the Peak Analyzer in OriginPro with the raw
-signal. To compare both, hold the mouse over the result of the chosen ROI: the
-program shows this area, too. Areas integrated by hand differ, most of all for weak or several peaks.
+For each cell on its own: 100 × `norm Amp` / `norm Amp` of the first application.
+50 % means that the cell reacts half as strongly as before.
+
+- A cell without a response to the first application has no reference. It stays
+  empty and is missing in the means, which therefore can have fewer cells.
+- No response to a later application counts as 0 %.
+- Means are means of these percentages, not percentages of the means. Cells with
+  a very weak first response can reach high values and weigh a lot.

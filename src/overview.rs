@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use crate::evaluation::{Labels, Statistics};
+use crate::evaluation::{Labels, Statistics, percent_of_first};
 use crate::saved::{SavedEvaluation, SavedResults};
 
 /// What the measurements are divided by.
@@ -44,7 +44,34 @@ impl Level {
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum Measure {
+    #[default]
+    Amplitude,
+    /// In percent of the first application, for each cell on its own. Cells
+    /// that do not respond to it are missing.
+    OfFirst,
+}
+
+impl Measure {
+    pub const ALL: [Self; 2] = [Self::Amplitude, Self::OfFirst];
+
+    /// Values of all cells for one application of a measurement.
+    fn of(self, results: &SavedResults, application: usize) -> Vec<f64> {
+        let amplitudes = &results.amplitudes[application];
+        match self {
+            Self::Amplitude => amplitudes.clone(),
+            Self::OfFirst => amplitudes
+                .iter()
+                .zip(&results.amplitudes[0])
+                .filter_map(|(amplitude, first)| percent_of_first(*amplitude, *first))
+                .collect(),
+        }
+    }
+}
+
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Selection {
+    pub measure: Measure,
     pub category: Category,
     pub level: Level,
 }
@@ -71,7 +98,7 @@ pub struct Group {
     pub values: Option<Vec<Value>>,
 }
 
-/// Mean amplitude of a cell, slice or animal.
+/// Mean of the chosen measure for a cell, slice or animal.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Value {
     pub amplitude: f64,
@@ -103,7 +130,7 @@ struct Member<'a> {
     /// Position in the list, as a slice without a name is one of its own.
     index: usize,
     evaluation: &'a SavedEvaluation,
-    amplitudes: &'a [f64],
+    amplitudes: Vec<f64>,
 }
 
 /// Evaluations that take part: chosen, and with results.
@@ -141,7 +168,12 @@ pub fn compare<'a>(
 
     for (index, (evaluation, results)) in compared(evaluations).enumerate() {
         let inputs = evaluation.applications.iter().zip(&results.amplitudes);
-        for (number, (input, amplitudes)) in (1..).zip(inputs) {
+        for (number, (input, _)) in (1..).zip(inputs) {
+            // The first one would be 100 % everywhere.
+            if selection.measure == Measure::OfFirst && number == 1 {
+                continue;
+            }
+            let amplitudes = selection.measure.of(results, number - 1);
             let (name, treatment) = (input.name.trim(), input.treatment.trim());
             let mut key = (name.to_lowercase(), treatment.to_lowercase());
             if name.is_empty() {

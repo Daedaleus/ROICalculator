@@ -70,6 +70,12 @@ impl RoiResult {
         area.map(|area| area.duration()).filter(|time| *time > 0.0)
     }
 
+    /// Amplitude in percent of that for the first application. `None` if the ROI
+    /// did not respond to it: there is nothing to compare with.
+    pub fn percent_of(&self, first: &Self) -> Option<f64> {
+        percent_of_first(self.amplitude, first.amplitude)
+    }
+
     pub fn responds(&self) -> bool {
         self.amplitude > 0.0
     }
@@ -216,6 +222,11 @@ impl Roi {
             .flatten()
             .ok_or(RoiError::MissingValue { row })
     }
+}
+
+/// See [`RoiResult::percent_of`].
+pub fn percent_of_first(amplitude: f64, first: f64) -> Option<f64> {
+    (first > 0.0).then_some(100.0 * amplitude / first)
 }
 
 /// Seconds between two rows, if both have a time.

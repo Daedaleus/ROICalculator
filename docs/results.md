@@ -19,6 +19,7 @@ Both are saved, or none of them.
 | `Applications` | For each measurement: animal, slice, sex, group, experiment type, app version, rows used, treatments, means, limit for no response, peaks corrected by hand, left out ROIs with reasons |
 | `Summary` | Statistics for each application, see below |
 | `Timing` | In the same rows as `Results`: seconds until the peak and how long it lasts. Empty without a response |
+| `Compared` | In the same rows, from the second application on: `norm Amp` in % of the [first application](calculation.md#compared-with-the-first-application) |
 
 ROIs that were left out are missing in the results; the others keep their number.
 The values are explained in [Calculation](calculation.md).
@@ -44,6 +45,7 @@ leaves them out.
 | `response_limit_percent` | Limit for no response |
 | `excluded`, `exclusion_reason` | Whether and why the ROI was left out |
 | `time_to_peak_s`, `duration_s` | When the peak comes and how long it lasts; since version 0.6 |
+| `percent_of_first` | `norm Amp` in % of the first application; since version 0.6 |
 
 The file is UTF-8 with commas, decimal points and all digits. Missing values are
 `NA`: statements left empty, the peak row and the times without a response, area
@@ -95,8 +97,8 @@ about its earlier measurements is not changed:
 - Sex, group, experiment type, treatments and reasons are missing for them, and
   they have no CSV file. To get both, load the measurement again, evaluate it and
   export it under a new name.
-- Files up to version 0.5 have no sheet `Timing`. It is added; the rows of the
-  earlier measurements stay empty there.
+- Files up to version 0.5 have no sheets `Timing` and `Compared`. They are
+  added; the rows of the earlier measurements stay empty there.
 - Only the sheet `Summary` is calculated again, as before.
 
 Files without the column `AUC`, as before version 0.2, are refused and stay as
@@ -110,7 +112,8 @@ they are.
 </picture>
 
 *Compare all measurements* on the start page shows the `norm Amp` of every
-application by group, sex or type, without an Excel file.
+application by group, sex or type, without an Excel file. It can also show each
+cell in % of its [first response](calculation.md#compared-with-the-first-application).
 
 - **n** can be cells, slices or animals, with the same rules as in the
   [statistics](#statistics). If an animal is missing, there is no result per
