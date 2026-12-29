@@ -18,6 +18,7 @@ Both are saved, or none of them.
 | `Results` | One row per ROI, and for each application `Base`, `Peak`, `norm Amp` and `AUC` side by side. Amplitudes are Excel formulas, peaks corrected by hand are coloured |
 | `Applications` | For each measurement: animal, slice, sex, group, experiment type, app version, rows used, treatments, means, limit for no response, peaks corrected by hand, left out ROIs with reasons |
 | `Summary` | Statistics for each application, see below |
+| `Timing` | In the same rows as `Results`: seconds until the peak and how long it lasts. Empty without a response |
 
 ROIs that were left out are missing in the results; the others keep their number.
 The values are explained in [Calculation](calculation.md).
@@ -42,10 +43,11 @@ leaves them out.
 | `corrected_by_hand` | `TRUE` if the peak was chosen by hand |
 | `response_limit_percent` | Limit for no response |
 | `excluded`, `exclusion_reason` | Whether and why the ROI was left out |
+| `time_to_peak_s`, `duration_s` | When the peak comes and how long it lasts; since version 0.6 |
 
 The file is UTF-8 with commas, decimal points and all digits. Missing values are
-`NA`: statements left empty, the peak row without a response, the area without
-times, and all results of a left out ROI that cannot be evaluated.
+`NA`: statements left empty, the peak row and the times without a response, area
+and times without a time column, and all results of a left out ROI that cannot be evaluated.
 
 ```r
 files <- list.files(pattern = "_long\\.csv$")
@@ -93,6 +95,8 @@ about its earlier measurements is not changed:
 - Sex, group, experiment type, treatments and reasons are missing for them, and
   they have no CSV file. To get both, load the measurement again, evaluate it and
   export it under a new name.
+- Files up to version 0.5 have no sheet `Timing`. It is added; the rows of the
+  earlier measurements stay empty there.
 - Only the sheet `Summary` is calculated again, as before.
 
 Files without the column `AUC`, as before version 0.2, are refused and stay as

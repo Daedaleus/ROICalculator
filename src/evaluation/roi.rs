@@ -37,6 +37,8 @@ pub struct RoiResult {
     pub peak_row: Option<usize>,
     /// Rise of the peak above the baseline, in percent of the baseline.
     pub amplitude: f64,
+    /// See [`Self::time_to_peak`]; also set if the peak is no response.
+    seconds_to_peak: Option<f64>,
     /// Area of the peak. `None` without times or without a response.
     pub area: Option<PeakArea>,
     /// Set if the peak was corrected by hand.
@@ -52,6 +54,20 @@ impl RoiResult {
             Some(_) => self.area.map(|area| PERCENT * area.area / self.baseline),
             None => Some(0.0),
         }
+    }
+
+    /// Seconds from the start row to the peak. `None` without times or without a
+    /// response.
+    pub fn time_to_peak(&self) -> Option<f64> {
+        self.seconds_to_peak.filter(|_| self.responds())
+    }
+
+    /// Seconds from the rise of the peak until its return: the range of the
+    /// area. `None` without times or without a response, and for a peak that
+    /// hardly stands out from the noise: its limits are not known.
+    pub fn duration(&self) -> Option<f64> {
+        let area = self.area.filter(|_| self.responds());
+        area.map(|area| area.duration()).filter(|time| *time > 0.0)
     }
 
     pub fn responds(&self) -> bool {
@@ -101,6 +117,7 @@ impl Roi {
             peak,
             peak_row: Some(peak_row),
             amplitude: rise(peak),
+            seconds_to_peak: time_between(times, rows.start(), peak_row),
             area: self.area(rows, times, peak_row),
             correction: None,
         })
@@ -123,6 +140,7 @@ impl Roi {
             peak: baseline,
             peak_row: None,
             amplitude: 0.0,
+            seconds_to_peak: None,
             area: None,
             correction,
         };
@@ -135,6 +153,7 @@ impl Roi {
                     peak_row: Some(row),
                     amplitude: PERCENT * (peak - baseline) / baseline,
                     correction,
+                    seconds_to_peak: time_between(times, rows.start(), row),
                     area: self.area(rows, times, row),
                     ..automatic
                 }
@@ -197,6 +216,11 @@ impl Roi {
             .flatten()
             .ok_or(RoiError::MissingValue { row })
     }
+}
+
+/// Seconds between two rows, if both have a time.
+fn time_between(times: &TimeAxis, start: usize, end: usize) -> Option<f64> {
+    Some(times.at(end)? - times.at(start)?)
 }
 
 #[cfg(test)]

@@ -67,3 +67,17 @@ fn corrections_change_means_and_are_listed() {
         .collect();
     assert_eq!(corrected, [(1, 3), (2, 1)]);
 }
+
+#[test]
+fn only_responding_rois_have_times() {
+    let report = crate::testutil::corrected_report();
+    let first = &report.applications[0];
+    let times = first.times_to_peak().unwrap();
+    assert_eq!(
+        (times.count, times.mean),
+        (1, 10.0),
+        "ROI 3 does not respond"
+    );
+    assert_eq!(first.durations().unwrap().count, 1);
+    assert_eq!(report.applications[1].times_to_peak(), None);
+}

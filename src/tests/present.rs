@@ -105,3 +105,15 @@ fn exclusion_reasons_have_different_names() {
     assert!(names.contains("moved") && names.contains("Eigener Text"));
     assert!(names.contains("Peak nicht eindeutig"));
 }
+
+#[test]
+fn times_are_named_only_with_a_response() {
+    let report = report();
+    let [first, second] = &report.applications[..] else {
+        panic!("two applications");
+    };
+    assert_eq!(roi_timing(&first.results[0]), "Peak nach 10 s, Dauer 8 s");
+    assert_eq!(mean_timing(first), "Im Mittel: Peak nach 10 s, Dauer 8 s");
+    assert_eq!(roi_timing(&second.results[0]), "");
+    assert_eq!(mean_timing(second), "");
+}

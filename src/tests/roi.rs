@@ -144,3 +144,34 @@ fn the_limit_works_with_fewer_than_three_rows() {
     let result = roi.evaluate_with(rows(60, 60), &times(100), 6.0, None);
     assert_eq!(result.unwrap().peak, 15.0);
 }
+
+#[test]
+fn times_belong_to_a_response() {
+    let data = roi(1, &values(100, &[(65, 30.0)]));
+    let result = evaluate(&data, 60, 70).unwrap();
+    assert_eq!(result.time_to_peak(), Some(10.0));
+    let area = result.area.unwrap();
+    let between = 2.0 * (area.end.row - area.start.row) as f64;
+    assert_eq!(result.duration(), Some(between));
+
+    let correction = Some(Correction::Peak(68));
+    let later = data.evaluate_with(rows(60, 70), &times(100), 0.0, correction);
+    assert_eq!(later.unwrap().time_to_peak(), None, "no rise there");
+    let correction = Some(Correction::NoResponse);
+    let none = data.evaluate_with(rows(60, 70), &times(100), 0.0, correction);
+    let none = none.unwrap();
+    assert_eq!((none.time_to_peak(), none.duration()), (None, None));
+    let without_times = data.evaluate(rows(60, 70), &TimeAxis::default()).unwrap();
+    assert_eq!(without_times.time_to_peak(), None);
+}
+
+#[test]
+fn a_peak_within_the_noise_has_no_duration() {
+    let noise = |row: usize| if row % 2 == 0 { 9.0 } else { 11.0 };
+    let mut data: Vec<f64> = (2..=100).map(noise).collect();
+    data[65 - 2] = 12.0;
+    let result = evaluate(&roi(1, &data), 60, 70).unwrap();
+    assert_eq!(result.peak_row, Some(65));
+    assert_eq!(result.time_to_peak(), Some(10.0));
+    assert_eq!(result.duration(), None);
+}

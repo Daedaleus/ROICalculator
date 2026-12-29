@@ -6,6 +6,7 @@
 use crate::evaluation::{
     Application, ApplicationNumber, ApplicationReport, BASELINE_ROWS, EvaluationError,
     ExclusionReason, Labels, Report, RoiError, RoiNumber, RoiResult, RowRange, RowRangeError,
+    Statistics,
 };
 use crate::figure::FigureError;
 use crate::saved::ApplicationInput;
@@ -191,6 +192,34 @@ pub fn roi_details(result: &RoiResult) -> String {
     match result.correction {
         Some(_) => tr!("results.corrected", result = text),
         None => text,
+    }
+}
+
+/// When the peak of a ROI comes and how long it lasts; empty without times or
+/// without a response.
+pub fn roi_timing(result: &RoiResult) -> String {
+    timing(result.time_to_peak(), result.duration())
+}
+
+/// Mean times of the ROIs that respond.
+pub fn mean_timing(report: &ApplicationReport) -> String {
+    let mean = |values: Option<Statistics>| values.map(|values| values.mean);
+    let text = timing(mean(report.times_to_peak()), mean(report.durations()));
+    match text.as_str() {
+        "" => text,
+        text => tr!("results.mean_timing", timing = text),
+    }
+}
+
+fn timing(time_to_peak: Option<f64>, duration: Option<f64>) -> String {
+    match (time_to_peak, duration) {
+        (Some(peak), Some(duration)) => tr!(
+            "results.timing",
+            peak = peak : {:.0},
+            duration = duration : {:.0}
+        ),
+        (Some(peak), None) => tr!("results.time_to_peak", peak = peak : {:.0}),
+        (None, _) => String::new(),
     }
 }
 

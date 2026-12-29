@@ -105,6 +105,12 @@ fn build_workbook(
     let cells = summary_cells(&titles, &[block], layout::RESULTS_SHEET);
     write_cells(summary, &cells)?;
     summary.autofit();
+
+    // Last, so that the others stay where users know them.
+    let timing = workbook.add_worksheet().set_name(layout::TIMING_SHEET)?;
+    write_cells(timing, &layout::timing_headings(report))?;
+    write_cells(timing, &layout::timing_rows(report, measurement, first_row))?;
+    timing.autofit();
     workbook.save_to_buffer()
 }
 
