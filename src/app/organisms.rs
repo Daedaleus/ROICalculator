@@ -43,6 +43,10 @@ pub enum Action {
     SetComparing(bool),
     /// Whether a measurement takes part.
     SetCompared(Fingerprint, bool),
+    /// All measurements take part (`true`) or none.
+    CompareAll(bool),
+    /// Take a measurement out of the list of earlier evaluations.
+    Forget(Fingerprint),
     Compare(Selection),
     SetLabels(Labels),
     /// Own texts were remembered or forgotten.
@@ -118,15 +122,30 @@ pub fn job_status(ui: &mut Ui, state: &State) {
 /// Evaluations of earlier measurements.
 pub fn recent(ui: &mut Ui, state: &State) -> Option<Action> {
     let mut action = None;
-    for (evaluation, source) in state.recent() {
-        if recent_row(ui, evaluation, source) {
-            action = Some(Action::Open(source.file.clone()));
-        }
+    // The same in every row, also when a scroll bar appears.
+    let width = ui.available_width() - 34.0;
+    for (measurement, evaluation) in state.evaluations() {
+        let Some(source) = &evaluation.source else {
+            continue;
+        };
+        ui.horizontal(|ui| {
+            if recent_row(ui, evaluation, source, width) {
+                action = Some(Action::Open(source.file.clone()));
+            }
+            let forget = Button::new("×").frame_when_inactive(false);
+            if ui
+                .add(forget)
+                .on_hover_text(tr!("overview.forget"))
+                .clicked()
+            {
+                action = Some(Action::Forget(measurement));
+            }
+        });
     }
     action
 }
 
-fn recent_row(ui: &mut Ui, evaluation: &SavedEvaluation, source: &Source) -> bool {
+fn recent_row(ui: &mut Ui, evaluation: &SavedEvaluation, source: &Source, width: f32) -> bool {
     let colors = theme::palette(ui);
     let name = source.file.file_name().unwrap_or_default();
     let used = source.rois.saturating_sub(evaluation.excluded.len());
@@ -153,10 +172,14 @@ fn recent_row(ui: &mut Ui, evaluation: &SavedEvaluation, source: &Source) -> boo
     let button = Button::new(text)
         .wrap()
         .frame_when_inactive(false)
-        .min_size([ui.available_width(), 0.0].into());
-    ui.add(button)
-        .on_hover_text(source.file.display().to_string())
-        .clicked()
+        .min_size([width, 0.0].into());
+    ui.scope(|ui| {
+        ui.set_max_width(width);
+        ui.add(button)
+            .on_hover_text(source.file.display().to_string())
+            .clicked()
+    })
+    .inner
 }
 
 /// All ROIs with their signal and result, to choose from.
@@ -476,6 +499,18 @@ pub fn figure(
 pub fn compared_measurements(ui: &mut Ui, state: &State) -> Option<Action> {
     let mut action = None;
     ui.label(theme::strong_body(tr!("overview.measurements")));
+    ui.horizontal(|ui| {
+        if ui.button(tr!("input.all_rois")).clicked() {
+            action = Some(Action::CompareAll(true));
+        }
+        if ui.button(tr!("input.no_rois")).clicked() {
+            action = Some(Action::CompareAll(false));
+        }
+    });
+    ui.add_space(4.0);
+    // The same in every row, also when a scroll bar appears.
+    let height = ui.spacing().interact_size.y;
+    let name_width = ui.available_width() - 72.0;
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 0.0;
         for (measurement, evaluation) in state.evaluations() {
@@ -493,13 +528,27 @@ pub fn compared_measurements(ui: &mut Ui, state: &State) -> Option<Action> {
                 if choice.changed() {
                     action = Some(Action::SetCompared(measurement, compared));
                 }
-                let open = Button::new(&label).truncate().frame_when_inactive(false);
+                ui.allocate_ui(vec2(name_width, height), |ui| {
+                    let open = Button::new(&label)
+                        .min_size(vec2(name_width, height))
+                        .right_text("")
+                        .truncate()
+                        .frame_when_inactive(false);
+                    if ui
+                        .add(open)
+                        .on_hover_text(source.file.display().to_string())
+                        .clicked()
+                    {
+                        action = Some(Action::Open(source.file.clone()));
+                    }
+                });
+                let forget = Button::new("×").frame_when_inactive(false);
                 if ui
-                    .add(open)
-                    .on_hover_text(source.file.display().to_string())
+                    .add(forget)
+                    .on_hover_text(tr!("overview.forget"))
                     .clicked()
                 {
-                    action = Some(Action::Open(source.file.clone()));
+                    action = Some(Action::Forget(measurement));
                 }
             });
             let details = if usable {

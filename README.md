@@ -80,7 +80,8 @@ To build it yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Quick start
 
 1. **Open a measurement:** drop your [Excel table](#input-table) on the window or
-   choose the file. Earlier measurements are listed to continue them.
+   choose the file. Earlier measurements are listed to continue them; the ×
+   takes one out of the list.
 2. **Set the applications:** enter start and end row as Excel shows them, or use
    *In chart* and drag from start to end. Name and treatment are optional, like
    animal, slice, group, sex and type at the top. The arrow in a field remembers

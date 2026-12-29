@@ -134,6 +134,20 @@ impl SavedEvaluations {
         }
     }
 
+    /// Whether all measurements take part when they are compared.
+    pub fn set_all_compared(&mut self, compared: bool) {
+        for (_, evaluation) in &mut self.entries {
+            evaluation.not_compared = !compared;
+        }
+    }
+
+    /// Takes the measurement out of the list. Its results are lost, its
+    /// measured values are not touched.
+    pub fn forget(&mut self, measurement: Fingerprint) {
+        self.entries
+            .retain(|(fingerprint, _)| *fingerprint != measurement);
+    }
+
     /// Replaces the earlier evaluation; an empty one only removes it.
     pub fn store(&mut self, measurement: Fingerprint, evaluation: SavedEvaluation) {
         self.entries

@@ -148,6 +148,8 @@ pub struct State {
     exporting: bool,
     /// The page to compare all measurements is open.
     comparing: bool,
+    /// The open measurement was taken out of the list and is not stored again.
+    forgotten: bool,
     pub selection: Selection,
     /// What the chart shows beside the focused ROI.
     pub visible: Visible,
@@ -197,6 +199,7 @@ impl State {
             report: None,
             exporting: false,
             comparing: false,
+            forgotten: false,
             selection: Selection::default(),
             visible: Visible {
                 others: true,
@@ -240,6 +243,25 @@ impl State {
 
     pub fn set_compared(&mut self, measurement: Fingerprint, compared: bool) {
         self.saved.set_compared(measurement, compared);
+    }
+
+    /// Whether all measurements take part in the comparison.
+    pub fn set_all_compared(&mut self, compared: bool) {
+        self.saved.set_all_compared(compared);
+    }
+
+    /// Takes the measurement out of the list of earlier evaluations. The
+    /// measured values stay; the one that is open is only forgotten when it is
+    /// closed.
+    pub fn forget(&mut self, measurement: Fingerprint) {
+        self.saved.forget(measurement);
+        let open = self
+            .loaded
+            .as_ref()
+            .map(|loaded| loaded.measurement.fingerprint());
+        if open == Some(measurement) {
+            self.forgotten = true;
+        }
     }
 
     /// All evaluations, also those whose file is not known.
@@ -314,6 +336,9 @@ impl State {
     }
 
     fn remember(&mut self) {
+        if self.forgotten {
+            return;
+        }
         if let Some(loaded) = &self.loaded {
             let fingerprint = loaded.measurement.fingerprint();
             let before = self.saved.get(fingerprint);
@@ -606,6 +631,7 @@ impl State {
                 self.placing = None;
                 self.exporting = false;
                 self.comparing = false;
+                self.forgotten = false;
                 let saved = self.saved.get(measurement.fingerprint()).cloned();
                 // Without saved ones the inputs stay: measurements in a row
                 // often have the same applications.

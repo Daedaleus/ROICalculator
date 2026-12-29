@@ -329,6 +329,9 @@ overview.different_limits:
 overview.experiment_type:
   de: "Art"
   en: "Type"
+overview.forget:
+  de: "Aus der Liste entfernen. Die Messdatei bleibt."
+  en: "Remove from the list. The measurement file stays."
 overview.group:
   de: "Gruppe"
   en: "Group"

@@ -192,6 +192,8 @@ impl RoiCalculator {
             Action::SetCompared(measurement, compared) => {
                 self.state.set_compared(measurement, compared);
             }
+            Action::CompareAll(compared) => self.state.set_all_compared(compared),
+            Action::Forget(measurement) => self.state.forget(measurement),
             Action::Compare(selection) => self.state.selection = selection,
             Action::SetPresets(presets) => self.settings.presets = presets,
             Action::SetLabels(labels) => self.state.set_labels(labels),

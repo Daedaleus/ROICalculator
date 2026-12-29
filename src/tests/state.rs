@@ -343,3 +343,29 @@ fn results_are_kept_to_compare_them() {
     assert!(evaluation.not_compared);
     assert_eq!(evaluation.results, None, "incomplete");
 }
+
+#[test]
+fn a_forgotten_measurement_does_not_come_back() {
+    let mut state = example::overview();
+    let (measurement, _) = state.evaluations().next().unwrap();
+    let before = state.evaluations().count();
+    state.forget(measurement);
+    assert_eq!(state.evaluations().count(), before - 1);
+
+    // The open one stays away until it is loaded again.
+    let file: PathBuf = "experiment.xls".into();
+    let measurement = example::state().loaded().unwrap().measurement.clone();
+    let open = measurement.fingerprint();
+    let load = |state: &mut State| {
+        let loaded = (file.clone(), measurement.clone());
+        state.apply(Message::Loaded(Ok(loaded)));
+        state.set_application_count(3);
+    };
+    load(&mut state);
+    state.forget(open);
+    state.close();
+    assert!(state.evaluations().all(|(entry, _)| entry != open));
+    load(&mut state);
+    state.close();
+    assert!(state.evaluations().any(|(entry, _)| entry == open));
+}
