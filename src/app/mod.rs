@@ -4,6 +4,7 @@
 //! - `atoms`, `molecules`, `organisms`, `pages`: building blocks, small to large
 //! - `chart`: signal over time with the evaluated ranges
 //! - `example`: generated data for the screenshot
+//! - `history`: steps to undo and redo
 //! - `preview`: image for papers before it is saved
 //! - `state`: inputs and results shown on the page
 //! - `update_check`: search for a newer version on request
@@ -13,6 +14,7 @@
 mod atoms;
 mod chart;
 mod example;
+mod history;
 mod molecules;
 mod organisms;
 mod pages;
@@ -34,6 +36,7 @@ use crate::saved::SavedEvaluations;
 use crate::settings::{Appearance, Settings};
 use crate::{figure, workbook};
 use crate::{i18n, tr};
+use history::Gesture;
 use organisms::Action;
 use preview::Preview;
 use screenshot::Screenshot;
@@ -116,6 +119,7 @@ struct RoiCalculator {
     preview: Preview,
     worker: Worker,
     update: UpdateCheck,
+    gesture: Gesture,
     screenshot: Option<Screenshot>,
 }
 
@@ -140,6 +144,7 @@ impl RoiCalculator {
             preview: Preview::default(),
             worker: Worker::start(cc.egui_ctx.clone()),
             update: UpdateCheck::default(),
+            gesture: Gesture::default(),
             screenshot: None,
         }
     }
@@ -154,6 +159,7 @@ impl RoiCalculator {
             preview: Preview::new(true),
             worker: Worker::start(cc.egui_ctx.clone()),
             update: UpdateCheck::default(),
+            gesture: Gesture::default(),
             screenshot: Some(Screenshot::new(path)),
         }
     }
@@ -196,6 +202,8 @@ impl RoiCalculator {
             Action::ChoosePlacing(application) => self.state.choose_placing(application),
             Action::FinishPlacing(rows) => self.state.finish_placing(rows),
             Action::StartOver => self.state.start_over(),
+            Action::Undo => self.state.undo(),
+            Action::Redo => self.state.redo(),
             Action::Export => self.export(),
             Action::Append => self.append(),
             Action::SetFigure(figure) => self.settings.figure = figure,
@@ -347,6 +355,12 @@ impl eframe::App for RoiCalculator {
             // Shows the change at once.
             ui.ctx().request_repaint();
         }
+        self.state.track();
+        if self.gesture.has_ended(ui.ctx()) {
+            self.state.end_step();
+        }
+        // Undoing may have changed it.
+        self.settings.response_limit = self.state.response_limit();
         if self.state.page() == Page::Export {
             let style = self.settings.figure.style();
             if let Some(job) = self.preview.next_job(&self.state, style)

@@ -30,8 +30,8 @@ chart.mean:
   de: "Mittelwert"
   en: "Mean"
 chart.next:
-  de: "Nächste ROI"
-  en: "Next ROI"
+  de: "Nächste ROI (Pfeil nach unten)"
+  en: "Next ROI (arrow down)"
 chart.others:
   de: "Andere ROIs"
   en: "Other ROIs"
@@ -42,8 +42,8 @@ chart.point:
   de: "%{name}\n%{row}\n%{value}"
   en: "%{name}\n%{row}\n%{value}"
 chart.previous:
-  de: "Vorherige ROI"
-  en: "Previous ROI"
+  de: "Vorherige ROI (Pfeil nach oben)"
+  en: "Previous ROI (arrow up)"
 chart.roi:
   de: "ROI %{roi}"
   en: "ROI %{roi}"
@@ -212,6 +212,12 @@ file.png:
 file.svg:
   de: "SVG-Vektorgrafik"
   en: "SVG vector graphic"
+history.undo:
+  de: "Rückgängig"
+  en: "Undo"
+history.undo_help:
+  de: "Letzte Änderung zurücknehmen (Strg+Z), wiederherstellen mit Strg+Y"
+  en: "Take back the last change (Ctrl+Z), restore it with Ctrl+Y"
 input.add_application:
   de: "Applikation hinzufügen"
   en: "Add application"
@@ -239,6 +245,9 @@ input.labels_help:
 input.leave_out:
   de: "Auslassen"
   en: "Leave out"
+input.leave_out_key:
+  de: "Auch mit der Leertaste"
+  en: "Also with the space bar"
 input.name:
   de: "Applikation"
   en: "Application"

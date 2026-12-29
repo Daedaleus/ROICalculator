@@ -81,7 +81,8 @@ To build it yourself, see [CONTRIBUTING.md](CONTRIBUTING.md).
    *In chart* and drag from start to end. Name and treatment are optional, like
    animal, slice, group, sex and type at the top. The arrow in a field remembers
    texts you need again, so that they are always spelled the same.
-3. **Check the ROIs** one after the other. If the wrong peak is used, click the
+3. **Check the ROIs** one after the other, also with the arrow keys; the space
+   bar leaves a ROI out and Ctrl+Z takes back any change. If the wrong peak is used, click the
    right one in the chart or choose *No response*. *Leave out* a ROI that should
    not be evaluated, and state why; own reasons can be remembered, too.
 4. **Save results:** Excel and CSV files, or a graph as image.

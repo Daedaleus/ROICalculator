@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use super::chart::{Chart, Sparkline};
+use super::history::{Decisions, History};
 use super::worker::Message;
 use crate::evaluation::{
     Application, ApplicationNumber, ApplicationReport, Correction, Corrections, Details,
@@ -83,6 +84,8 @@ pub struct Loaded {
     pub sparklines: Vec<Sparkline>,
     /// See [`Source::exported`].
     exported: bool,
+    /// Starts with the first [`State::track`].
+    history: Option<History>,
 }
 
 impl Loaded {
@@ -105,6 +108,7 @@ impl Loaded {
             chart,
             sparklines: measurement.rois.iter().map(Sparkline::new).collect(),
             exported: saved.source.is_some_and(|source| source.exported),
+            history: None,
             measurement,
         }
     }
@@ -400,6 +404,76 @@ impl State {
         }
     }
 
+    fn decisions(&self, loaded: &Loaded) -> Decisions {
+        Decisions {
+            inputs: self.inputs.clone(),
+            excluded: loaded.excluded.clone(),
+            corrections: loaded.corrections.clone(),
+            details: loaded.details.clone(),
+            response_limit: self.response_limit,
+        }
+    }
+
+    /// Notes what has changed since the last call as a step to undo, or as part
+    /// of the last one until [`Self::end_step`].
+    pub fn track(&mut self) {
+        let Some(loaded) = &self.loaded else {
+            return;
+        };
+        let decisions = self.decisions(loaded);
+        if let Some(loaded) = &mut self.loaded {
+            match &mut loaded.history {
+                Some(history) => history.track(decisions, loaded.focused),
+                None => loaded.history = Some(History::new(decisions)),
+            }
+        }
+    }
+
+    pub fn end_step(&mut self) {
+        let loaded = self.loaded.as_mut();
+        if let Some(history) = loaded.and_then(|loaded| loaded.history.as_mut()) {
+            history.end_step();
+        }
+    }
+
+    pub fn can_undo(&self) -> bool {
+        let history = self.loaded.as_ref().and_then(|l| l.history.as_ref());
+        history.is_some_and(History::can_undo)
+    }
+
+    pub fn undo(&mut self) {
+        self.restore(History::undo);
+    }
+
+    pub fn redo(&mut self) {
+        self.restore(History::redo);
+    }
+
+    fn restore(&mut self, step: impl Fn(&mut History) -> Option<(Decisions, RoiNumber)>) {
+        // Changes of this moment count, too.
+        self.track();
+        self.end_step();
+        let Some(loaded) = &mut self.loaded else {
+            return;
+        };
+        let Some((decisions, roi)) = loaded.history.as_mut().and_then(step) else {
+            return;
+        };
+        loaded.excluded = decisions.excluded;
+        loaded.corrections = decisions.corrections;
+        loaded.details = decisions.details;
+        loaded.focused = roi;
+        loaded.chart = Chart::new(&loaded.measurement, &loaded.excluded);
+        self.inputs = decisions.inputs;
+        self.response_limit = decisions.response_limit;
+        self.placing = None;
+        self.changed();
+    }
+
+    pub fn response_limit(&self) -> f64 {
+        self.response_limit
+    }
+
     pub fn focus(&mut self, focus: Focus) {
         if let Some(loaded) = &mut self.loaded {
             loaded.focus(focus);
@@ -510,6 +584,7 @@ impl State {
                     self.inputs = saved.applications.clone();
                 }
                 self.loaded = Some(Loaded::new(file, measurement, saved));
+                self.track();
                 self.evaluate();
             }
             Message::Exported(Ok(files)) => {

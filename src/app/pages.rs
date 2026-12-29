@@ -1,13 +1,13 @@
 //! The three pages: open a measurement, review its ROIs, save the results.
 
 use eframe::egui::{
-    self, Align, Button, CentralPanel, Color32, Frame, Label, Layout, Margin, Panel, RichText,
-    ScrollArea, Ui,
+    self, Align, Button, CentralPanel, Color32, Frame, Key, Label, Layout, Margin, Modifiers,
+    Panel, Popup, RichText, ScrollArea, Ui,
 };
 
 use super::organisms::{self, Action};
 use super::preview::Preview;
-use super::state::{Loaded, Page, State};
+use super::state::{Focus, Loaded, Page, State};
 use super::update_check::UpdateStatus;
 use super::{atoms, molecules, theme};
 use crate::settings::Settings;
@@ -142,6 +142,44 @@ fn file_name(ui: &mut Ui, loaded: &Loaded) {
         .on_hover_text(loaded.file.display().to_string());
 }
 
+/// Keys to go through the ROIs without the mouse. Fields and menus keep theirs.
+fn shortcut(ui: &Ui, loaded: &Loaded) -> Option<Action> {
+    let ctx = ui.ctx();
+    let in_use = ctx.memory(|memory| memory.focused().is_some());
+    if in_use || !ui.is_enabled() || Popup::is_any_open(ctx) {
+        return None;
+    }
+    let redo = Modifiers::COMMAND | Modifiers::SHIFT;
+    // The first one that fits counts: the longer one with Z before the other.
+    let keys = [
+        (redo, Key::Z, Action::Redo),
+        (Modifiers::COMMAND, Key::Z, Action::Undo),
+        (Modifiers::COMMAND, Key::Y, Action::Redo),
+        (
+            Modifiers::NONE,
+            Key::ArrowUp,
+            Action::Focus(Focus::Previous),
+        ),
+        (
+            Modifiers::NONE,
+            Key::ArrowLeft,
+            Action::Focus(Focus::Previous),
+        ),
+        (Modifiers::NONE, Key::ArrowDown, Action::Focus(Focus::Next)),
+        (Modifiers::NONE, Key::ArrowRight, Action::Focus(Focus::Next)),
+        (
+            Modifiers::NONE,
+            Key::Space,
+            Action::ToggleRoi(loaded.focused),
+        ),
+    ];
+    ctx.input_mut(|input| {
+        let mut keys = keys.into_iter();
+        keys.find(|(modifiers, key, _)| input.consume_key(*modifiers, *key))
+            .map(|(_, _, action)| action)
+    })
+}
+
 fn review(
     ui: &mut Ui,
     state: &State,
@@ -150,7 +188,7 @@ fn review(
     update: UpdateStatus,
 ) -> Option<Action> {
     let colors = theme::palette(ui);
-    let mut action = None;
+    let mut action = shortcut(ui, loaded);
     let mut presets = settings.presets.clone();
     Panel::top("header")
         .resizable(false)

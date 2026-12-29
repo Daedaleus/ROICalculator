@@ -4,6 +4,7 @@ use eframe::egui::{Context, RawInput, Rect, pos2, vec2};
 
 use super::*;
 use crate::app::example;
+use crate::app::history::Gesture;
 use crate::app::state::Focus;
 use crate::app::worker::Message;
 use crate::evaluation::{ApplicationNumber, ExclusionReason, RoiNumber, RowRange};
@@ -163,6 +164,7 @@ fn nothing_overlaps_in_the_header() {
 /// Window with a state that reacts to clicks.
 struct Window {
     ctx: Context,
+    gesture: Gesture,
     state: State,
     settings: Settings,
 }
@@ -173,6 +175,7 @@ impl Window {
         theme::install(&ctx);
         Self {
             ctx,
+            gesture: Gesture::default(),
             state,
             settings: Settings::default(),
         }
@@ -204,8 +207,16 @@ impl Window {
             Some(Action::SetInput(application, input)) => {
                 self.state.set_input(application, input);
             }
+            Some(Action::Undo) => self.state.undo(),
+            Some(Action::Redo) => self.state.redo(),
+            Some(Action::Focus(focus)) => self.state.focus(focus),
+            Some(Action::ToggleRoi(roi)) => self.state.toggle_roi(roi),
             Some(_) => panic!("another action"),
             None => {}
+        }
+        self.state.track();
+        if self.gesture.has_ended(&self.ctx) {
+            self.state.end_step();
         }
         shapes
     }
@@ -256,6 +267,18 @@ impl Window {
             .filter(|arrow| (arrow.y - field.center().y).abs() < 12.0 && arrow.x > field.left())
             .min_by(|a, b| a.x.total_cmp(&b.x));
         self.click(arrow.expect("the field has a menu"));
+    }
+
+    fn press(&mut self, key: egui::Key, modifiers: egui::Modifiers) {
+        for pressed in [true, false] {
+            self.frame(vec![egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers,
+            }]);
+        }
     }
 
     fn labels(&self) -> &crate::evaluation::Labels {
@@ -321,4 +344,75 @@ fn own_reasons_are_chosen_like_the_others() {
     window.click_text("Merken");
     let reasons = window.settings.presets.of(PresetField::ExclusionReason);
     assert_eq!(reasons, ["cell moved", "drift"]);
+}
+
+#[test]
+fn rois_are_reviewed_with_the_keyboard() {
+    use egui::{Key, Modifiers};
+    let mut window = Window::new(example::state());
+    let focused = |window: &Window| window.state.loaded().unwrap().focused.0;
+    let left_out = |window: &Window| {
+        let loaded = window.state.loaded().unwrap();
+        loaded.excluded.contains(&loaded.focused)
+    };
+    window.state.focus(Focus::Roi(RoiNumber(5)));
+    window.press(Key::ArrowDown, Modifiers::NONE);
+    window.press(Key::ArrowRight, Modifiers::NONE);
+    window.press(Key::ArrowUp, Modifiers::NONE);
+    assert_eq!(focused(&window), 6);
+    window.press(Key::Space, Modifiers::NONE);
+    assert!(left_out(&window));
+
+    window.press(Key::ArrowDown, Modifiers::NONE);
+    window.press(Key::Z, Modifiers::COMMAND);
+    assert_eq!(focused(&window), 6, "shows what has changed");
+    assert!(!left_out(&window));
+    window.press(Key::Y, Modifiers::COMMAND);
+    assert!(left_out(&window));
+    window.click_text("Rückgängig");
+    assert!(!left_out(&window));
+    window.press(Key::Z, Modifiers::COMMAND | Modifiers::SHIFT);
+    assert!(left_out(&window));
+}
+
+#[test]
+fn typing_in_a_field_is_one_step() {
+    use egui::{Event, Key, Modifiers};
+    let mut window = Window::new(example::state());
+    window.click_text("Control");
+    for letter in ["a", " ", "b"] {
+        window.frame(vec![Event::Text(letter.into())]);
+        window.press(Key::ArrowRight, Modifiers::NONE);
+    }
+    assert_ne!(window.labels().group, "Control");
+    let roi = window.state.loaded().unwrap().focused;
+    // Outside of the field.
+    window.click(pos2(1270.0, 850.0));
+    window.press(Key::Z, Modifiers::COMMAND);
+    assert_eq!(window.labels().group, "Control");
+    assert_eq!(window.state.loaded().unwrap().focused, roi);
+    // The step before is the preparation of the example.
+    window.press(Key::Z, Modifiers::COMMAND);
+    assert!(!window.state.can_undo());
+}
+
+#[test]
+fn the_list_follows_the_keyboard() {
+    let mut measurement = crate::testutil::measurement();
+    let values = crate::testutil::values(100, &[]);
+    measurement.rois = (1..=60).map(|n| crate::testutil::roi(n, &values)).collect();
+    let mut state = State::default();
+    state.apply(Message::Loaded(Ok(("many.xls".into(), measurement))));
+    let mut window = Window::new(state);
+    let shows = |window: &mut Window, number: &str| {
+        let texts = texts_above(window.shapes(), 860.0);
+        texts.iter().any(|(text, _)| text == number)
+    };
+    assert!(!shows(&mut window, "60"));
+    window.press(egui::Key::ArrowUp, egui::Modifiers::NONE);
+    // The list moves for a moment.
+    for _ in 0..20 {
+        window.shapes();
+    }
+    assert!(shows(&mut window, "60"));
 }
