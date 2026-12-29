@@ -162,3 +162,27 @@ fn results_are_stored() {
     let restored: SavedEvaluations = serde_json::from_str(&text).unwrap();
     assert_eq!(restored, saved);
 }
+
+#[test]
+fn measurements_are_forgotten_or_taken_out_of_the_comparison() {
+    let mut saved = SavedEvaluations::default();
+    let (first, second) = (fingerprint(1.0), fingerprint(2.0));
+    saved.store(first, evaluation("A"));
+    saved.store(second, evaluation("B"));
+
+    saved.set_all_compared(false);
+    assert!(saved.all().all(|(_, evaluation)| evaluation.not_compared));
+    saved.set_compared(first, true);
+    saved.set_all_compared(true);
+    assert!(saved.all().all(|(_, evaluation)| !evaluation.not_compared));
+
+    saved.forget(first);
+    assert_eq!(saved.get(first), None);
+    assert_eq!(saved.all().count(), 1);
+    saved.forget(first);
+    assert_eq!(
+        saved.all().count(),
+        1,
+        "forgetting it again changes nothing"
+    );
+}

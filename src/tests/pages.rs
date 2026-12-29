@@ -229,6 +229,8 @@ impl Window {
             Some(Action::SetCompared(measurement, compared)) => {
                 self.state.set_compared(measurement, compared);
             }
+            Some(Action::CompareAll(compared)) => self.state.set_all_compared(compared),
+            Some(Action::Forget(measurement)) => self.state.forget(measurement),
             Some(Action::Undo) => self.state.undo(),
             Some(Action::Redo) => self.state.redo(),
             Some(Action::Focus(focus)) => self.state.focus(focus),
@@ -476,4 +478,26 @@ fn applications_are_compared_below_the_results() {
 /// Draws the page without having to scroll.
 fn draw_high(state: &State) -> Vec<egui::epaint::ClippedShape> {
     draw_sized(state, false, vec2(1280.0, 1600.0))
+}
+
+#[test]
+fn measurements_are_taken_out_of_the_comparison_and_the_list() {
+    let mut window = Window::new(example::overview());
+    let compared = |window: &Window| {
+        let evaluations = window.state.evaluations();
+        evaluations.filter(|(_, saved)| !saved.not_compared).count()
+    };
+    assert_eq!(compared(&window), 6);
+    window.click_text("Keine");
+    assert_eq!(compared(&window), 0);
+    window.click_text("Alle");
+    assert_eq!(compared(&window), 6);
+
+    window.click_text("×");
+    assert_eq!(window.state.evaluations().count(), 5);
+
+    // Also in the list of the start page.
+    window.state.set_comparing(false);
+    window.click_text("×");
+    assert_eq!(window.state.evaluations().count(), 4);
 }

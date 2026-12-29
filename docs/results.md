@@ -134,7 +134,9 @@ cell in % of its [first response](calculation.md#compared-with-the-first-applica
   animal for this group.
 - Applications belong together if name and treatment are the same; upper and
   lower case do not matter.
-- Untick measurements that should not take part; this is remembered.
+- Untick measurements that should not take part, or choose *All* or *None*; this
+  is remembered. The × takes a measurement out of the list for good; its file
+  stays untouched.
 - Only complete evaluations can be compared. Those of versions up to 0.5 have to
   be opened once.
 - A note appears if the measurements were evaluated with different limits for
