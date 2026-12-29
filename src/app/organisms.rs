@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 
 use eframe::egui::containers::menu::MenuButton;
-use eframe::egui::{Button, OpenUrl, RichText, ScrollArea, Ui};
+use eframe::egui::{Button, Id, OpenUrl, Rect, RichText, ScrollArea, Ui, vec2};
 
 use super::chart::{ChartEvent, Focused, View};
 use super::molecules::{ApplicationChange, RoiRow, RoiRowEvent};
@@ -53,6 +53,8 @@ pub enum Action {
     /// `None` keeps the rows set while dragging.
     FinishPlacing(Option<RowRange>),
     StartOver,
+    Undo,
+    Redo,
     Export,
     /// Add the results to an earlier file.
     Append,
@@ -166,6 +168,13 @@ pub fn roi_list(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
     });
     let included = loaded.measurement.included(&loaded.excluded);
     let included: Vec<RoiNumber> = included.map(|roi| roi.number).collect();
+    // Keeps the ROI in view when it was chosen with a key.
+    let shown = Id::unique("roi in view");
+    let moved = ui.data_mut(|data| {
+        let before = data.get_temp(shown);
+        data.insert_temp(shown, loaded.focused.0);
+        before != Some(loaded.focused.0)
+    });
     ScrollArea::vertical().auto_shrink(false).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 1.0;
         for (roi, sparkline) in loaded.measurement.rois.iter().zip(&loaded.sparklines) {
@@ -176,7 +185,13 @@ pub fn roi_list(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
                 sparkline,
                 note: present::roi_note(roi.number, state.results().iter().flatten(), &included),
             };
-            match molecules::roi_row(ui, &row) {
+            let top = ui.cursor().min;
+            let event = molecules::roi_row(ui, &row);
+            if row.focused && moved {
+                let size = vec2(ui.available_width(), ui.cursor().top() - top.y);
+                ui.scroll_to_rect(Rect::from_min_size(top, size), None);
+            }
+            match event {
                 Some(RoiRowEvent::Toggle) => action = Some(Action::ToggleRoi(roi.number)),
                 Some(RoiRowEvent::Focus) => {
                     action = Some(Action::Focus(Focus::Roi(roi.number)));
@@ -218,8 +233,16 @@ pub fn roi_header(
             if ui.add(button).clicked() {
                 action = Some(Action::ToggleRoi(roi));
             }
-        } else if ui.button(tr!("input.leave_out")).clicked() {
+        } else if ui
+            .button(tr!("input.leave_out"))
+            .on_hover_text(tr!("input.leave_out_key"))
+            .clicked()
+        {
             action = Some(Action::ToggleRoi(roi));
+        }
+        let undo = ui.add_enabled(state.can_undo(), Button::new(tr!("history.undo")));
+        if undo.on_hover_text(tr!("history.undo_help")).clicked() {
+            action = Some(Action::Undo);
         }
         ui.add_space(theme::SECTION_SPACING);
         let mut visible = state.visible;
