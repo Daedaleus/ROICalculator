@@ -12,7 +12,8 @@ use crate::evaluation::{ApplicationReport, Details, Report, RoiNumber, RoiResult
 pub const HEADER: &str = "measurement,animal,slice,sex,group,experiment_type,\
 application,application_order,treatment,start_row,end_row,roi,f0,peak,peak_row,\
 amplitude_percent,auc_percent_s,response,corrected_by_hand,\
-response_limit_percent,excluded,exclusion_reason,time_to_peak_s,duration_s";
+response_limit_percent,excluded,exclusion_reason,time_to_peak_s,duration_s,\
+percent_of_first";
 /// Columns until version 0.5. New ones only follow after them, because scripts
 /// read these files.
 const FORMER_HEADERS: [&str; 1] = ["measurement,animal,slice,sex,group,experiment_type,\
@@ -25,16 +26,22 @@ const MISSING: &str = "NA";
 /// Whole content of the file.
 pub fn long_table(report: &Report, measurement: &str, details: &Details) -> String {
     let mut table = format!("{HEADER}\n");
+    let first = report.applications.first();
+    let first = first.map_or_else(Vec::new, |first| rois(report, first));
     for application in &report.applications {
-        for (roi, excluded, result) in rois(report, application) {
+        for ((roi, excluded, result), (.., first)) in
+            rois(report, application).into_iter().zip(&first)
+        {
             let row = row(report, measurement, details, application, roi, result);
             let reason = details.reasons.get(&roi).filter(|_| excluded);
             let reason = text(reason.and_then(|reason| reason.title()).unwrap_or_default());
             let time_to_peak = number(result.and_then(RoiResult::time_to_peak));
             let duration = number(result.and_then(RoiResult::duration));
+            let of_first = result.zip(*first);
+            let of_first = number(of_first.and_then(|(result, first)| result.percent_of(first)));
             let excluded = flag(excluded);
             table.push_str(&format!(
-                "{row},{excluded},{reason},{time_to_peak},{duration}\n"
+                "{row},{excluded},{reason},{time_to_peak},{duration},{of_first}\n"
             ));
         }
     }

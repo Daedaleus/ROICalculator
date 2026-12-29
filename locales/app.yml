@@ -53,6 +53,15 @@ chart.row:
 chart.seconds:
   de: "%{seconds} s"
   en: "%{seconds} s"
+compared.help:
+  de: "norm Amp jeder Zelle in % ihrer ersten Reaktion."
+  en: "norm Amp of each cell in % of its first response."
+compared.missing:
+  de: "%{used} von %{all} ROIs: Die übrigen reagieren nicht auf die erste Applikation und haben keinen Bezugswert."
+  en: "%{used} of %{all} ROIs: the others do not respond to the first application and have no reference."
+compared.title:
+  de: "Im Vergleich zur ersten Applikation"
+  en: "Compared with the first application"
 correction.automatic:
   de: "Zurück zu automatisch"
   en: "Back to automatic"
@@ -341,6 +350,12 @@ overview.no_group:
 overview.none:
   de: "Noch keine Ergebnisse zum Vergleichen. Öffne eine Messung und werte sie vollständig aus."
   en: "No results to compare yet. Open a measurement and evaluate it completely."
+overview.of_first:
+  de: "% der ersten Applikation"
+  en: "% of the first application"
+overview.of_first_help:
+  de: "norm Amp jeder Zelle in % ihrer ersten Reaktion, mit Mittelwert ± SEM. Zellen ohne Reaktion auf die erste Applikation fehlen: Sie haben keinen Bezugswert."
+  en: "norm Amp of each cell in % of its first response, with mean ± SEM. Cells without a response to the first application are missing: they have no reference."
 overview.open:
   de: "Alle Messungen vergleichen"
   en: "Compare all measurements"

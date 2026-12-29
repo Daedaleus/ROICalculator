@@ -6,6 +6,7 @@
 //!   results of several measurements below each other; peaks corrected by hand
 //!   are coloured
 //! - timing: in the same rows, when each peak comes and how long it lasts
+//! - compared: in the same rows, amplitudes in percent of the first application
 //! - applications: per measurement what the user stated about it, the version
 //!   of the program, the rows used, means, limit for no response, ROIs left out
 //!   and corrections by hand
@@ -14,11 +15,11 @@
 //! sheets and columns are part of the file format and therefore do not depend
 //! on the interface language.
 
-use std::ops::RangeInclusive;
+use std::ops::{RangeFrom, RangeInclusive};
 
 use rust_xlsxwriter::utility::row_col_to_cell;
 
-use crate::evaluation::{Correction, Details, Report};
+use crate::evaluation::{ApplicationReport, Correction, Details, Report, RoiResult};
 
 pub const RESULTS_SHEET: &str = "Results";
 pub const APPLICATIONS_SHEET: &str = "Applications";
@@ -42,6 +43,9 @@ const FIRST_APPLICATION_COLUMN: u16 = 2;
 /// stay where they are.
 pub const TIMING_SHEET: &str = "Timing";
 pub const TIMING_HEADERS: [&str; 2] = ["Time to Peak (s)", "Duration (s)"];
+
+pub const COMPARED_SHEET: &str = "Compared";
+pub const COMPARED_HEADERS: [&str; 1] = ["% of first application"];
 
 pub const APPLICATIONS_HEADER: [&str; 8] = [
     "Application",
@@ -171,42 +175,81 @@ pub fn result_rows(report: &Report, measurement: &str, first_row: u32) -> Vec<Ce
     cells
 }
 
-/// Both rows above the times, like [`result_headings`].
-pub fn timing_headings(report: &Report) -> Vec<Cell> {
-    let mut cells = vec![
-        text(0, 0, MEASUREMENT_HEADER, Look::Heading),
-        text(0, ROI_COLUMN, ROIS_HEADER, Look::Heading),
-    ];
-    for (index, title) in application_titles(report).into_iter().enumerate() {
-        let first = timing_column(index);
-        cells.push(text(0, first, title, Look::Heading));
-        let headers = (first..).zip(TIMING_HEADERS);
-        cells.extend(headers.map(|(column, header)| text(1, column, header, Look::Heading)));
-    }
-    cells
+/// Sheet with further values in the same rows as the results.
+pub struct FurtherSheet {
+    pub name: &'static str,
+    headers: &'static [&'static str],
+    /// Index of the first application it is about.
+    first_application: usize,
+    /// Values of a column for all ROIs; a missing one stays empty, it is not 0.
+    values: fn(&Report, &ApplicationReport, usize) -> Vec<Option<f64>>,
 }
 
-/// Times in the same rows as the results. Without a response they stay empty:
-/// they are not 0.
-pub fn timing_rows(report: &Report, measurement: &str, first_row: u32) -> Vec<Cell> {
-    let mut cells = vec![text(first_row, 0, measurement, Look::Plain)];
-    let rois = (first_row..).zip(&report.rois);
-    cells.extend(rois.map(|(row, roi)| number(row, ROI_COLUMN, roi.0 as f64, Look::Plain)));
-    for (index, application) in report.applications.iter().enumerate() {
-        for (row, result) in (first_row..).zip(&application.results) {
-            let times = [result.time_to_peak(), result.duration()];
-            let times = (timing_column(index)..).zip(times);
-            cells.extend(
-                times.filter_map(|(column, time)| Some(number(row, column, time?, Look::Value))),
-            );
+const TIMING: FurtherSheet = FurtherSheet {
+    name: TIMING_SHEET,
+    headers: &TIMING_HEADERS,
+    first_application: 0,
+    values: |_, application, column| {
+        let value = [RoiResult::time_to_peak, RoiResult::duration][column];
+        application.results.iter().map(value).collect()
+    },
+};
+
+const COMPARED: FurtherSheet = FurtherSheet {
+    name: COMPARED_SHEET,
+    headers: &COMPARED_HEADERS,
+    first_application: 1,
+    values: |report, application, _| report.percent_of_first(application),
+};
+
+/// Those the report has values for.
+pub fn further_sheets(report: &Report) -> impl Iterator<Item = &'static FurtherSheet> {
+    const SHEETS: [&FurtherSheet; 2] = [&TIMING, &COMPARED];
+    let applications = report.applications.len();
+    SHEETS
+        .into_iter()
+        .filter(move |sheet| sheet.first_application < applications)
+}
+
+impl FurtherSheet {
+    fn columns(&self, position: usize) -> RangeFrom<u16> {
+        FIRST_APPLICATION_COLUMN + (position * self.headers.len()) as u16..
+    }
+
+    /// Both rows above the values, like [`result_headings`].
+    pub fn headings(&self, report: &Report) -> Vec<Cell> {
+        let mut cells = vec![
+            text(0, 0, MEASUREMENT_HEADER, Look::Heading),
+            text(0, ROI_COLUMN, ROIS_HEADER, Look::Heading),
+        ];
+        let titles = application_titles(report);
+        let titles = titles.into_iter().skip(self.first_application);
+        for (position, title) in titles.enumerate() {
+            let columns = self.columns(position);
+            cells.push(text(0, columns.start, title, Look::Heading));
+            let headers = columns.zip(self.headers);
+            cells.extend(headers.map(|(column, header)| text(1, column, *header, Look::Heading)));
         }
+        cells
     }
-    cells
-}
 
-/// First column of an application in the sheet with times.
-fn timing_column(index: usize) -> u16 {
-    FIRST_APPLICATION_COLUMN + (index * TIMING_HEADERS.len()) as u16
+    pub fn rows(&self, report: &Report, measurement: &str, first_row: u32) -> Vec<Cell> {
+        let mut cells = vec![text(first_row, 0, measurement, Look::Plain)];
+        let rois = (first_row..).zip(&report.rois);
+        cells.extend(rois.map(|(row, roi)| number(row, ROI_COLUMN, roi.0 as f64, Look::Plain)));
+        let applications = report.applications.iter().skip(self.first_application);
+        for (position, application) in applications.enumerate() {
+            for (column, index) in self.columns(position).zip(0..self.headers.len()) {
+                let values = (self.values)(report, application, index);
+                let values = (first_row..).zip(values);
+                cells.extend(
+                    values
+                        .filter_map(|(row, value)| Some(number(row, column, value?, Look::Value))),
+                );
+            }
+        }
+        cells
+    }
 }
 
 /// Everything about the evaluation of one measurement, starting at

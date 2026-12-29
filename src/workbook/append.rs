@@ -70,16 +70,16 @@ pub fn append_report(
     write_cells(applications, &rows);
 
     update_summary(&mut workbook, report, index)?;
-    // Missing in files of versions up to 0.5: their measurements get no times.
-    if workbook.sheet_by_name(layout::TIMING_SHEET).is_err() {
-        let timing = workbook.new_sheet(layout::TIMING_SHEET)?;
-        write_cells(timing, &layout::timing_headings(report));
+    for further in layout::further_sheets(report) {
+        // Missing in files of versions up to 0.5: their measurements get no
+        // further values.
+        if workbook.sheet_by_name(further.name).is_err() {
+            let sheet = workbook.new_sheet(further.name)?;
+            write_cells(sheet, &further.headings(report));
+        }
+        let sheet = workbook.sheet_by_name_mut(further.name)?;
+        write_cells(sheet, &further.rows(report, &measurement, first_result_row));
     }
-    let timing = workbook.sheet_by_name_mut(layout::TIMING_SHEET)?;
-    write_cells(
-        timing,
-        &layout::timing_rows(report, &measurement, first_result_row),
-    );
     let mut content = Vec::new();
     writer::xlsx::write_writer(&workbook, &mut content)?;
     files::save(content, path, report, details, input, Export::Added)

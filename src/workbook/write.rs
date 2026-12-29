@@ -107,10 +107,12 @@ fn build_workbook(
     summary.autofit();
 
     // Last, so that the others stay where users know them.
-    let timing = workbook.add_worksheet().set_name(layout::TIMING_SHEET)?;
-    write_cells(timing, &layout::timing_headings(report))?;
-    write_cells(timing, &layout::timing_rows(report, measurement, first_row))?;
-    timing.autofit();
+    for further in layout::further_sheets(report) {
+        let sheet = workbook.add_worksheet().set_name(further.name)?;
+        write_cells(sheet, &further.headings(report))?;
+        write_cells(sheet, &further.rows(report, measurement, first_row))?;
+        sheet.autofit();
+    }
     workbook.save_to_buffer()
 }
 

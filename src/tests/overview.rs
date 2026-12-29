@@ -142,3 +142,19 @@ fn only_chosen_measurements_with_results_count() {
     evaluations[0].not_compared = false;
     assert_eq!(different_limits(evaluations.iter()), Some((5.0, 6.0)));
 }
+
+#[test]
+fn cells_are_compared_with_their_own_first_response() {
+    let evaluations = [evaluation(
+        ["M1", "1", "HC"],
+        &[("A", &[10.0, 0.0, 40.0]), ("B", &[5.0, 20.0, 40.0])],
+    )];
+    let selection = Selection {
+        measure: Measure::OfFirst,
+        ..Selection::default()
+    };
+    let all = compare(evaluations.iter(), selection);
+    assert_eq!((all.len(), &*all[0].name), (1, "B"));
+    // The mean of the ratios, not the ratio of the means.
+    assert_eq!(amplitudes(&all[0].groups[0]), [50.0, 100.0]);
+}

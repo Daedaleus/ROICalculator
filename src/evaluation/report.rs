@@ -99,6 +99,16 @@ pub struct Report {
 }
 
 impl Report {
+    /// Amplitudes of all ROIs for an application in percent of the first one,
+    /// see [`RoiResult::percent_of`].
+    pub fn percent_of_first(&self, application: &ApplicationReport) -> Vec<Option<f64>> {
+        let first = self.applications.iter().flat_map(|first| &first.results);
+        let results = application.results.iter().zip(first);
+        results
+            .map(|(result, first)| result.percent_of(first))
+            .collect()
+    }
+
     /// Results with a peak corrected by hand.
     pub fn corrected(&self) -> impl Iterator<Item = (&Application, RoiNumber, &RoiResult)> {
         self.applications.iter().flat_map(|report| {

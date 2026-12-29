@@ -9,7 +9,7 @@ use crate::evaluation::{
     Statistics,
 };
 use crate::figure::FigureError;
-use crate::overview::{Category, Comparison, Group, Level};
+use crate::overview::{Category, Comparison, Group, Level, Measure};
 use crate::saved::ApplicationInput;
 use crate::tr;
 use crate::workbook::{ReadError, WriteError};
@@ -182,6 +182,13 @@ pub fn category(category: Category) -> String {
         Category::Group => tr!("overview.group"),
         Category::Sex => tr!("overview.sex"),
         Category::ExperimentType => tr!("overview.experiment_type"),
+    }
+}
+
+pub fn measure(measure: Measure) -> String {
+    match measure {
+        Measure::Amplitude => "norm Amp".to_owned(),
+        Measure::OfFirst => tr!("overview.of_first"),
     }
 }
 

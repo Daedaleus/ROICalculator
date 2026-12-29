@@ -27,13 +27,13 @@ fn file_format() {
     report.applications[1].application.treatment = "MRS2211".into();
     let start = "experiment 1,M1,2,f,EAE,antagonist";
     let expected = [
-        "measurement,animal,slice,sex,group,experiment_type,application,application_order,treatment,start_row,end_row,roi,f0,peak,peak_row,amplitude_percent,auc_percent_s,response,corrected_by_hand,response_limit_percent,excluded,exclusion_reason,time_to_peak_s,duration_s".to_owned(),
-        format!("{start},Substance A,1,NA,42,50,1,10,20,47,100,200,TRUE,FALSE,0,FALSE,NA,10,8"),
-        format!("{start},Substance A,1,NA,42,50,2,10,30,47,200,400,TRUE,FALSE,0,TRUE,ambiguous peak,10,8"),
-        format!("{start},Substance A,1,NA,42,50,3,10,10,NA,0,0,FALSE,TRUE,0,FALSE,NA,NA,NA"),
-        format!("{start},Application 2,2,MRS2211,90,95,1,10,10,92,0,0,FALSE,TRUE,0,FALSE,NA,NA,NA"),
-        format!("{start},Application 2,2,MRS2211,90,95,2,10,10,90,0,0,FALSE,FALSE,0,TRUE,ambiguous peak,NA,NA"),
-        format!("{start},Application 2,2,MRS2211,90,95,3,10,10,90,0,0,FALSE,FALSE,0,FALSE,NA,NA,NA"),
+        "measurement,animal,slice,sex,group,experiment_type,application,application_order,treatment,start_row,end_row,roi,f0,peak,peak_row,amplitude_percent,auc_percent_s,response,corrected_by_hand,response_limit_percent,excluded,exclusion_reason,time_to_peak_s,duration_s,percent_of_first".to_owned(),
+        format!("{start},Substance A,1,NA,42,50,1,10,20,47,100,200,TRUE,FALSE,0,FALSE,NA,10,8,100"),
+        format!("{start},Substance A,1,NA,42,50,2,10,30,47,200,400,TRUE,FALSE,0,TRUE,ambiguous peak,10,8,100"),
+        format!("{start},Substance A,1,NA,42,50,3,10,10,NA,0,0,FALSE,TRUE,0,FALSE,NA,NA,NA,NA"),
+        format!("{start},Application 2,2,MRS2211,90,95,1,10,10,92,0,0,FALSE,TRUE,0,FALSE,NA,NA,NA,0"),
+        format!("{start},Application 2,2,MRS2211,90,95,2,10,10,90,0,0,FALSE,FALSE,0,TRUE,ambiguous peak,NA,NA,0"),
+        format!("{start},Application 2,2,MRS2211,90,95,3,10,10,90,0,0,FALSE,FALSE,0,FALSE,NA,NA,NA,NA"),
     ];
     let table = long_table(&report, "experiment 1", &details());
     assert_eq!(table.lines().collect::<Vec<_>>(), expected);
@@ -59,7 +59,7 @@ fn missing_values_are_not_zero() {
     assert_eq!(lines[1][1..6], ["NA"; 5], "no labels");
     assert_eq!(lines[1][16], "NA", "no area without times");
     assert_eq!(lines[2][12..19], ["NA"; 7]);
-    assert_eq!(lines[2][19..], ["6", "TRUE", "NA", "NA", "NA"]);
+    assert_eq!(lines[2][19..], ["6", "TRUE", "NA", "NA", "NA", "NA"]);
 }
 
 #[test]
@@ -105,7 +105,7 @@ fn files_of_this_program_are_recognised() {
     assert!(is_same_measurement(&table, "a, b"));
     assert!(!is_same_measurement(&table, "a"));
     // Files of earlier versions have fewer columns.
-    let earlier = table.replace(",time_to_peak_s,duration_s", "");
+    let earlier = table.replace(",time_to_peak_s,duration_s,percent_of_first", "");
     assert!(is_long_table(&earlier) && is_same_measurement(&earlier, "a, b"));
     assert!(!is_long_table("measurement,value\n") && !is_same_measurement("", "a"));
 }
