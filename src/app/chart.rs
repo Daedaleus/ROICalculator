@@ -38,6 +38,8 @@ pub struct View<'a> {
 pub struct Focused<'a> {
     pub roi: &'a Roi,
     pub results: Vec<&'a RoiResult>,
+    /// Of the applications the results belong to.
+    pub rows: Vec<RowRange>,
 }
 
 /// Change made with the mouse.
@@ -98,7 +100,7 @@ impl Chart {
             .x_axis_formatter(|mark, _| row_text(mark.value, view.times))
             .label_formatter(|hover| hover_text(hover, view.times));
         // The ROI fills the height; brighter ones may be cut off.
-        if let Some(range) = roi.and_then(value_range) {
+        if let Some(range) = view.focused.as_ref().and_then(value_range) {
             plot = plot.default_y_bounds(*range.start(), *range.end());
         }
         let plot = plot.show(ui, |plot| self.draw(plot, view, colors));
@@ -156,6 +158,7 @@ impl Chart {
         }
         if let Some(focused) = &view.focused {
             draw_areas(plot, focused, colors);
+            draw_thresholds(plot, focused, colors);
         }
         if view.visible.mean {
             plot.line(
@@ -164,7 +167,7 @@ impl Chart {
                     .width(theme::MEAN_LINE_WIDTH),
             );
         }
-        if let Some(Focused { roi, results }) = &view.focused {
+        if let Some(Focused { roi, results, .. }) = &view.focused {
             // Own points: an excluded ROI has no prepared line.
             let name = tr!("chart.roi", roi = roi.number.0);
             plot.line(
@@ -207,6 +210,21 @@ fn draw_areas(plot: &mut PlotUi<'_>, focused: &Focused<'_>, colors: &Palette) {
             Line::new(tr!("chart.auc"), PlotPoints::Owned(plot_points(edges)))
                 .color(colors.focused)
                 .style(LineStyle::dashed_loose())
+                .width(theme::FOCUSED_LINE_WIDTH),
+        );
+    }
+}
+
+/// Signal at which a response begins, from the start to the end of each
+/// application.
+fn draw_thresholds(plot: &mut PlotUi<'_>, focused: &Focused<'_>, colors: &Palette) {
+    for (result, rows) in focused.results.iter().zip(&focused.rows) {
+        let level = result.threshold_level();
+        let line = [rows.start(), rows.end()].map(|row| (row, level));
+        plot.line(
+            Line::new(tr!("chart.threshold"), PlotPoints::Owned(plot_points(line)))
+                .color(colors.text)
+                .style(LineStyle::dashed_dense())
                 .width(theme::FOCUSED_LINE_WIDTH),
         );
     }
@@ -265,9 +283,11 @@ fn paint_amplitudes(
     }
 }
 
-/// Values of the ROI with some space above and below.
-fn value_range(roi: &Roi) -> Option<RangeInclusive<f64>> {
-    let (low, high) = low_and_high(roi)?;
+/// Values of the ROI and its thresholds with some space above and below.
+fn value_range(focused: &Focused<'_>) -> Option<RangeInclusive<f64>> {
+    let (low, high) = low_and_high(focused.roi)?;
+    let thresholds = focused.results.iter().map(|r| r.threshold_level());
+    let high = thresholds.fold(high, f64::max);
     let space = (0.12 * (high - low)).max(0.01 * high.abs()).max(1e-6);
     Some(low - space..=high + 1.5 * space)
 }

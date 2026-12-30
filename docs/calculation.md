@@ -20,10 +20,29 @@
 
 ## No response
 
-A ROI has no response if the mean of 3 neighbouring rows never rises above a
-limit, 5 % of the base unless changed (6 % up to version 0.3.0); 0 % turns this
-off. You can also choose
-*No response* yourself. The peak then equals the base; amplitude and AUC are 0.
+A ROI responds if the highest mean of 3 neighbouring rows rises above the base
+by at least both of these:
+
+- **A fixed limit:** 5 % of the base unless changed (6 % up to version 0.3.0).
+- **A multiple of its noise:** k × noise / √3, with k = 5.5 unless changed. The
+  noise is 1.4826 × the median absolute deviation of the 40 rows before the
+  start, for each ROI and application on its own. √3, because the mean of 3 rows
+  has less noise than a single one.
+
+0 turns either part off. Otherwise there is no response: the peak equals the
+base; amplitude and AUC are 0. The chart shows the higher of both as a dashed
+line for the highlighted ROI. It is compared with the mean of 3 rows, so a single
+row may lie above it without a response.
+
+The highest of many means lies well above the base by chance alone, therefore k
+is higher than the usual 2 or 3. A higher k accepts less noise, but misses more
+weak responses. Choose it before the analysis, use the same for all measurements
+and state it with the results. A peak within the 40 rows before the start raises
+base and noise; move the start in this case.
+
+You can also choose *No response* or a peak yourself; the rule then does not
+matter. Versions up to 0.7 only had the fixed limit. If one of their evaluations
+is opened, the new rule applies, and a note says how many results it changed.
 
 ## Peaks corrected by hand
 
@@ -61,13 +80,15 @@ ROIs without a response have no times. They are missing in the means, unlike for
 `norm Amp` and AUC, where they count as 0. Without times in the table both stay
 empty.
 
-## Compared with the first application
+## Applications compared
 
-For each cell on its own: 100 × `norm Amp` / `norm Amp` of the first application.
-50 % means that the cell reacts half as strongly as before.
+For each cell on its own: 100 × `norm Amp` / `norm Amp` of its reference. 50 %
+means that the cell reacts half as strongly. The reference is the first
+application unless you choose the last one, any other or the largest response of
+each cell. With the largest response, no value is above 100 %.
 
-- A cell without a response to the first application has no reference. It stays
-  empty and is missing in the means, which therefore can have fewer cells.
-- No response to a later application counts as 0 %.
+- A cell without a response to its reference has nothing to compare with. It
+  stays empty and is missing in the means; the program shows how many these are.
+- No response to another application counts as 0 %.
 - Means are means of these percentages, not percentages of the means. Cells with
-  a very weak first response can reach high values and weigh a lot.
+  a very weak reference can reach high values and weigh a lot.

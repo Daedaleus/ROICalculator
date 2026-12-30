@@ -241,6 +241,34 @@ fn times_are_in_the_rows_of_the_results() {
 }
 
 #[test]
+fn noise_and_reference_are_exported() {
+    let mut report = corrected_report();
+    report.applications[1].results[0].amplitude = 25.0;
+    report.applications[0].results[0].noise = 0.5;
+    report.applications[0].results[0].threshold = 7.0;
+    report.reference = crate::evaluation::Reference::Largest;
+    let (_directory, path) = written(&report);
+    let noise = rows(&path, NOISE_SHEET);
+    assert_eq!(noise[1][2..4], NOISE_HEADERS);
+    assert_eq!(noise[2][..4], ["experiment 1", "1", "5", "7"]);
+    let reference = rows(&path, REFERENCE_SHEET);
+    assert_eq!(reference[0][2..], ["Substance A", "Application 2"]);
+    assert_eq!(reference[2], ["experiment 1", "1", "100", "25"]);
+    assert_eq!(reference[3], ["", "3", "", ""], "no response at all");
+    let applications = rows(&path, APPLICATIONS_SHEET);
+    let rule = applications
+        .iter()
+        .find(|row| row[0] == RESPONSE_LIMIT_LABEL);
+    let expected = [
+        NOISE_FACTOR_LABEL,
+        "0",
+        REFERENCE_LABEL,
+        "largest response of each ROI",
+    ];
+    assert_eq!(rule.unwrap()[2..6], expected);
+}
+
+#[test]
 fn amplitudes_are_compared_with_the_first_application() {
     let mut report = corrected_report();
     let second = report.applications[1].results[0];

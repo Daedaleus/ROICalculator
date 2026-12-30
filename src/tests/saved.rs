@@ -25,6 +25,8 @@ fn evaluation(name: &str) -> SavedEvaluation {
         source: None,
         results: None,
         not_compared: false,
+        noise_factor: None,
+        reference: Reference::First,
     }
 }
 
@@ -157,7 +159,7 @@ fn results_are_stored() {
     saved.store(fingerprint(1.0), evaluated);
     saved.set_compared(fingerprint(1.0), false);
     let text = serde_json::to_string(&saved).unwrap();
-    let end = r#""results":{"response_limit":0.0,"amplitudes":[[100.0,300.0],[0.0,0.0]]},"not_compared":true}]]}"#;
+    let end = r#""results":{"response_limit":0.0,"noise_factor":0.0,"amplitudes":[[100.0,300.0],[0.0,0.0]]},"not_compared":true}]]}"#;
     assert!(text.ends_with(end), "{text}");
     let restored: SavedEvaluations = serde_json::from_str(&text).unwrap();
     assert_eq!(restored, saved);
@@ -184,5 +186,22 @@ fn measurements_are_forgotten_or_taken_out_of_the_comparison() {
         saved.all().count(),
         1,
         "forgetting it again changes nothing"
+    );
+}
+
+#[test]
+fn rule_and_reference_are_stored() {
+    let mut saved = SavedEvaluations::default();
+    let evaluated = SavedEvaluation {
+        noise_factor: Some(4.0),
+        reference: Reference::Application(ApplicationNumber(2)),
+        ..evaluation("A")
+    };
+    saved.store(fingerprint(1.0), evaluated);
+    let text = serde_json::to_string(&saved).unwrap();
+    assert!(text.contains(r#""noise_factor":4.0,"reference":{"Application":2}"#));
+    assert_eq!(
+        serde_json::from_str::<SavedEvaluations>(&text).unwrap(),
+        saved
     );
 }

@@ -13,13 +13,23 @@ pub const HEADER: &str = "measurement,animal,slice,sex,group,experiment_type,\
 application,application_order,treatment,start_row,end_row,roi,f0,peak,peak_row,\
 amplitude_percent,auc_percent_s,response,corrected_by_hand,\
 response_limit_percent,excluded,exclusion_reason,time_to_peak_s,duration_s,\
-percent_of_first";
-/// Columns until version 0.5. New ones only follow after them, because scripts
+percent_of_first,noise_percent,response_threshold_percent,noise_factor,\
+reference,reference_application,percent_of_reference";
+/// Columns of earlier versions. New ones only follow after them, because scripts
 /// read these files.
-const FORMER_HEADERS: [&str; 1] = ["measurement,animal,slice,sex,group,experiment_type,\
+const FORMER_HEADERS: [&str; 2] = [
+    // Until version 0.7.
+    "measurement,animal,slice,sex,group,experiment_type,\
 application,application_order,treatment,start_row,end_row,roi,f0,peak,peak_row,\
 amplitude_percent,auc_percent_s,response,corrected_by_hand,\
-response_limit_percent,excluded,exclusion_reason"];
+response_limit_percent,excluded,exclusion_reason,time_to_peak_s,duration_s,\
+percent_of_first",
+    // Until version 0.5.
+    "measurement,animal,slice,sex,group,experiment_type,\
+application,application_order,treatment,start_row,end_row,roi,f0,peak,peak_row,\
+amplitude_percent,auc_percent_s,response,corrected_by_hand,\
+response_limit_percent,excluded,exclusion_reason",
+];
 const SUFFIX: &str = "_long.csv";
 const MISSING: &str = "NA";
 
@@ -28,9 +38,19 @@ pub fn long_table(report: &Report, measurement: &str, details: &Details) -> Stri
     let mut table = format!("{HEADER}\n");
     let first = report.applications.first();
     let first = first.map_or_else(Vec::new, |first| rois(report, first));
+    let all: Vec<_> = report
+        .applications
+        .iter()
+        .map(|application| rois(report, application))
+        .collect();
+    let references = (0..first.len()).map(|index| {
+        let results: Vec<_> = all.iter().map(|rois| rois[index].2).collect();
+        report.reference_of(&results)
+    });
+    let references: Vec<_> = references.collect();
     for application in &report.applications {
-        for ((roi, excluded, result), (.., first)) in
-            rois(report, application).into_iter().zip(&first)
+        let rois = rois(report, application).into_iter();
+        for (((roi, excluded, result), (.., first)), reference) in rois.zip(&first).zip(&references)
         {
             let row = row(report, measurement, details, application, roi, result);
             let reason = details.reasons.get(&roi).filter(|_| excluded);
@@ -41,11 +61,31 @@ pub fn long_table(report: &Report, measurement: &str, details: &Details) -> Stri
             let of_first = number(of_first.and_then(|(result, first)| result.percent_of(first)));
             let excluded = flag(excluded);
             table.push_str(&format!(
-                "{row},{excluded},{reason},{time_to_peak},{duration},{of_first}\n"
+                "{row},{excluded},{reason},{time_to_peak},{duration},{of_first},{}\n",
+                further_columns(report, result, *reference)
             ));
         }
     }
     table
+}
+
+/// Columns since version 0.8.
+fn further_columns(
+    report: &Report,
+    result: Option<&RoiResult>,
+    reference: Option<(&ApplicationReport, f64)>,
+) -> String {
+    let application = reference.map(|(application, _)| application.application.title());
+    let compared = result.zip(reference);
+    [
+        number(result.map(RoiResult::noise_percent)),
+        number(result.map(|result| result.threshold)),
+        number(Some(report.rule.noise_factor)),
+        text(report.reference.title()),
+        text(&application.unwrap_or_default()),
+        number(compared.map(|(result, (_, amplitude))| 100.0 * result.amplitude / amplitude)),
+    ]
+    .join(",")
 }
 
 /// All ROIs in the order of their numbers, with whether they were left out.
@@ -95,7 +135,7 @@ fn row(
         number(result.and_then(RoiResult::auc)),
         or_missing(result.map(|result| flag(result.responds()))),
         or_missing(result.map(|result| flag(result.correction.is_some()))),
-        number(Some(report.response_limit)),
+        number(Some(report.rule.limit)),
     ]
     .join(",")
 }

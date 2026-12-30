@@ -25,6 +25,7 @@ fn evaluation(labels: [&str; 3], applications: &[(&str, &[f64])]) -> SavedEvalua
         }),
         results: Some(SavedResults {
             response_limit: 5.0,
+            noise_factor: Some(5.5),
             amplitudes: applications.iter().map(|(_, a)| a.to_vec()).collect(),
         }),
         ..SavedEvaluation::default()
@@ -141,6 +142,9 @@ fn only_chosen_measurements_with_results_count() {
     assert_eq!(different_limits(evaluations.iter()), None);
     evaluations[0].not_compared = false;
     assert_eq!(different_limits(evaluations.iter()), Some((5.0, 6.0)));
+    assert!(!different_noise_factors(evaluations.iter()));
+    evaluations[0].results.as_mut().unwrap().noise_factor = None;
+    assert!(different_noise_factors(evaluations.iter()));
 }
 
 #[test]

@@ -4,6 +4,7 @@
 
 use std::ops::Range;
 
+use super::noise::{self, noise};
 use super::rows::BASELINE_ROWS;
 
 /// Points averaged when looking for the edges, so that noise doesn't end the
@@ -14,8 +15,6 @@ const SMOOTHING: usize = 3;
 const NOISE_FACTOR: f64 = 3.0;
 /// Samples after the peak in which the signal is expected to return.
 const FOLLOWING: usize = 3 * BASELINE_ROWS;
-/// Standard deviation of normally distributed noise per median deviation.
-const DEVIATION_PER_MEDIAN: f64 = 1.4826;
 /// The baseline depends on the edges and the edges on the baseline.
 const PASSES: usize = 2;
 
@@ -58,12 +57,10 @@ pub(super) fn peak_area(samples: &[Sample], quiet: Range<usize>, peak: usize) ->
     // The signal may drift. Most of the lower values after the peak belong to
     // the baseline, even if it fades slowly or others follow.
     let following = &samples[peak..samples.len().min(peak + FOLLOWING)];
-    let level_after = quantile(following, 0.25).unwrap_or(level).max(level);
-    let deviations = samples[quiet].iter().map(|sample| Sample {
-        value: (sample.value - level).abs(),
-        ..*sample
-    });
-    let noise = DEVIATION_PER_MEDIAN * median(&deviations.collect::<Vec<_>>())?;
+    let level_after = noise::quantile(&values(following), 0.25)
+        .unwrap_or(level)
+        .max(level);
+    let noise = noise(&values(&samples[quiet]))?;
     let margin = NOISE_FACTOR * noise / (SMOOTHING as f64).sqrt();
 
     let (mut before, mut after) = (level, level_after);
@@ -117,17 +114,12 @@ fn smoothed(samples: &[Sample], index: usize) -> f64 {
     near.iter().map(|sample| sample.value).sum::<f64>() / near.len() as f64
 }
 
-fn median(samples: &[Sample]) -> Option<f64> {
-    quantile(samples, 0.5)
+fn values(samples: &[Sample]) -> Vec<f64> {
+    samples.iter().map(|sample| sample.value).collect()
 }
 
-/// Value below which the given share of the samples lies, interpolated.
-fn quantile(samples: &[Sample], share: f64) -> Option<f64> {
-    let mut values: Vec<f64> = samples.iter().map(|sample| sample.value).collect();
-    values.sort_by(f64::total_cmp);
-    let position = share * values.len().checked_sub(1)? as f64;
-    let (lower, upper) = (position.floor() as usize, position.ceil() as usize);
-    Some(values[lower] + (values[upper] - values[lower]) * position.fract())
+fn median(samples: &[Sample]) -> Option<f64> {
+    noise::median(&values(samples))
 }
 
 fn mean_time(samples: &[Sample]) -> Option<f64> {

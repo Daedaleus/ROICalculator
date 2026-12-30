@@ -8,8 +8,8 @@ use super::history::{Decisions, History};
 use super::worker::Message;
 use crate::evaluation::{
     Application, ApplicationNumber, ApplicationReport, Correction, Corrections, Details,
-    EvaluationError, ExclusionReason, Fingerprint, Labels, Measurement, Report, Roi, RoiNumber,
-    RoiResult, RowRange, RowRangeError, evaluate,
+    EvaluationError, ExclusionReason, Fingerprint, Labels, Measurement, Reference, Report,
+    ResponseRule, Roi, RoiNumber, RoiResult, RowRange, RowRangeError, evaluate,
 };
 use crate::figure::FigureError;
 use crate::overview::Selection;
@@ -77,6 +77,8 @@ pub struct Loaded {
     pub details: Details,
     /// The inputs come from an earlier evaluation.
     pub restored: bool,
+    /// Amplitudes of the last evaluation, if noise did not count in it yet.
+    former_amplitudes: Option<Vec<Vec<f64>>>,
     /// ROI that stands out in the chart; may be an excluded one.
     pub focused: RoiNumber,
     /// Prepared lines, renewed when the selection changes.
@@ -92,6 +94,9 @@ pub struct Loaded {
 impl Loaded {
     fn new(file: PathBuf, measurement: Measurement, saved: Option<SavedEvaluation>) -> Self {
         let restored = saved.is_some();
+        let former = saved.as_ref().and_then(|saved| saved.results.as_ref());
+        let former = former.filter(|results| results.noise_factor.is_none());
+        let former_amplitudes = former.map(|results| results.amplitudes.clone());
         let saved = saved.unwrap_or_default();
         let chart = Chart::new(&measurement, &saved.excluded);
         // A table without ROIs is not loaded.
@@ -105,6 +110,7 @@ impl Loaded {
                 reasons: saved.exclusion_reasons,
             },
             restored,
+            former_amplitudes,
             focused,
             chart,
             sparklines: measurement.rois.iter().map(Sparkline::new).collect(),
@@ -160,8 +166,12 @@ pub struct State {
     saved: SavedEvaluations,
     /// Application whose rows are being set in the chart.
     placing: Option<ApplicationNumber>,
-    /// See [`Report::response_limit`]; kept in the settings.
-    response_limit: f64,
+    /// Of the open measurement. Its limit is the same for all, the factor is
+    /// saved with each evaluation.
+    rule: ResponseRule,
+    /// For measurements without a saved one.
+    default_noise_factor: f64,
+    reference: Reference,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -182,16 +192,13 @@ pub enum Page {
 
 impl Default for State {
     fn default() -> Self {
-        Self::new(
-            SavedEvaluations::default(),
-            Settings::default().response_limit,
-        )
+        Self::new(SavedEvaluations::default(), Settings::default().rule())
     }
 }
 
 impl State {
     /// State with the evaluations of earlier sessions.
-    pub fn new(saved: SavedEvaluations, response_limit: f64) -> Self {
+    pub fn new(saved: SavedEvaluations, rule: ResponseRule) -> Self {
         Self {
             loaded: None,
             inputs: vec![ApplicationInput::default()],
@@ -210,7 +217,9 @@ impl State {
             busy: false,
             saved,
             placing: None,
-            response_limit,
+            rule,
+            default_noise_factor: rule.noise_factor,
+            reference: Reference::default(),
         }
     }
 
@@ -314,7 +323,9 @@ impl State {
         self.remember();
         let inputs = std::mem::take(&mut self.inputs);
         let (visible, selection) = (self.visible, self.selection);
-        *self = Self::new(std::mem::take(&mut self.saved), self.response_limit);
+        let reference = self.reference;
+        *self = Self::new(std::mem::take(&mut self.saved), self.default_rule());
+        self.reference = reference;
         self.inputs = inputs;
         self.visible = visible;
         self.selection = selection;
@@ -330,9 +341,34 @@ impl State {
         self.saved.recent()
     }
 
-    pub fn set_response_limit(&mut self, limit: f64) {
-        self.response_limit = limit;
+    /// Also the rule for further measurements.
+    pub fn set_rule(&mut self, rule: ResponseRule) {
+        self.rule = rule;
+        self.default_noise_factor = rule.noise_factor;
         self.changed();
+    }
+
+    /// Other results stay: they do not depend on it.
+    pub fn set_reference(&mut self, reference: Reference) {
+        self.reference = reference;
+        self.changed();
+    }
+
+    /// Results of the open measurement that were a response before noise
+    /// counted and are none now, and the number of all results. `None` if this
+    /// is not known or the choice of ROIs has changed.
+    pub fn no_longer_responses(&self) -> Option<(usize, usize)> {
+        let former = self.loaded.as_ref()?.former_amplitudes.as_ref()?;
+        let now = &self.report.as_ref()?.applications;
+        let same = former.len() == now.len()
+            && former
+                .iter()
+                .zip(now)
+                .all(|(a, b)| a.len() == b.results.len());
+        let pairs = former.iter().flatten();
+        let pairs = pairs.zip(now.iter().flat_map(|application| &application.results));
+        let lost = pairs.filter(|(former, now)| **former > 0.0 && !now.responds());
+        same.then(|| (lost.count(), former.iter().map(Vec::len).sum()))
     }
 
     fn remember(&mut self) {
@@ -348,6 +384,8 @@ impl State {
                 corrections: loaded.corrections.clone(),
                 labels: loaded.details.labels.clone(),
                 exclusion_reasons: loaded.details.reasons.clone(),
+                noise_factor: Some(self.rule.noise_factor),
+                reference: self.reference,
                 source: Some(Source {
                     file: loaded.file.clone(),
                     rois: loaded.measurement.rois.len(),
@@ -364,16 +402,22 @@ impl State {
     pub fn start_over(&mut self) {
         self.inputs = vec![ApplicationInput::default()];
         self.placing = None;
+        self.rule = self.default_rule();
+        self.reference = Reference::default();
         if let Some(loaded) = &mut self.loaded {
             loaded.corrections = Corrections::default();
             loaded.details = Details::default();
             loaded.restored = false;
+            loaded.former_amplitudes = None;
         }
         self.include_all(true);
     }
 
     pub fn set_application_count(&mut self, count: usize) {
         self.inputs.resize(count, ApplicationInput::default());
+        if matches!(self.reference, Reference::Application(number) if number.0 > count) {
+            self.reference = Reference::default();
+        }
         self.placing = None;
         if let Some(loaded) = &mut self.loaded {
             loaded.corrections.truncate(ApplicationNumber(count));
@@ -463,7 +507,8 @@ impl State {
             excluded: loaded.excluded.clone(),
             corrections: loaded.corrections.clone(),
             details: loaded.details.clone(),
-            response_limit: self.response_limit,
+            rule: self.rule,
+            reference: self.reference,
         }
     }
 
@@ -518,13 +563,30 @@ impl State {
         loaded.focused = roi;
         loaded.chart = Chart::new(&loaded.measurement, &loaded.excluded);
         self.inputs = decisions.inputs;
-        self.response_limit = decisions.response_limit;
+        if self.rule != decisions.rule {
+            self.rule = decisions.rule;
+            self.default_noise_factor = decisions.rule.noise_factor;
+        }
+        self.reference = decisions.reference;
         self.placing = None;
         self.changed();
     }
 
-    pub fn response_limit(&self) -> f64 {
-        self.response_limit
+    pub fn rule(&self) -> ResponseRule {
+        self.rule
+    }
+
+    /// Rule for a measurement without a saved one, to be kept in the settings.
+    pub fn default_rule(&self) -> ResponseRule {
+        ResponseRule {
+            noise_factor: self.default_noise_factor,
+            ..self.rule
+        }
+    }
+
+    #[cfg(test)]
+    pub fn reference(&self) -> Reference {
+        self.reference
     }
 
     pub fn focus(&mut self, focus: Focus) {
@@ -547,8 +609,7 @@ impl State {
                 let application = application(input, ApplicationNumber(number)).ok()?;
                 let correction = loaded.corrections.get(application.number, roi.number);
                 let times = &loaded.measurement.times;
-                let result =
-                    roi.evaluate_with(application.rows, times, self.response_limit, correction);
+                let result = roi.evaluate_with(application.rows, times, self.rule, correction);
                 Some((application, result.ok()?))
             })
             .collect()
@@ -591,7 +652,7 @@ impl State {
                         &loaded.measurement,
                         &loaded.excluded,
                         &loaded.corrections,
-                        self.response_limit,
+                        self.rule,
                         &[application],
                     )
                     .map_err(Failure::Evaluation)
@@ -605,7 +666,11 @@ impl State {
                 result
             }));
         }
-        self.report = all.filter(|report| report.applications.len() == self.inputs.len());
+        let complete = all.filter(|report| report.applications.len() == self.inputs.len());
+        self.report = complete.map(|report| Report {
+            reference: self.reference,
+            ..report
+        });
     }
 
     pub fn begin_job(&mut self) {
@@ -635,8 +700,13 @@ impl State {
                 let saved = self.saved.get(measurement.fingerprint()).cloned();
                 // Without saved ones the inputs stay: measurements in a row
                 // often have the same applications.
+                self.rule = self.default_rule();
                 if let Some(saved) = &saved {
                     self.inputs = saved.applications.clone();
+                    self.reference = saved.reference;
+                    if let Some(factor) = saved.noise_factor {
+                        self.rule.noise_factor = factor;
+                    }
                 }
                 self.loaded = Some(Loaded::new(file, measurement, saved));
                 self.track();

@@ -7,6 +7,9 @@
 //!   are coloured
 //! - timing: in the same rows, when each peak comes and how long it lasts
 //! - compared: in the same rows, amplitudes in percent of the first application
+//! - noise: in the same rows, noise and the rise needed for a response
+//! - reference: in the same rows, amplitudes in percent of the response the user
+//!   chose, and which application that is
 //! - applications: per measurement what the user stated about it, the version
 //!   of the program, the rows used, means, limit for no response, ROIs left out
 //!   and corrections by hand
@@ -47,6 +50,13 @@ pub const TIMING_HEADERS: [&str; 2] = ["Time to Peak (s)", "Duration (s)"];
 pub const COMPARED_SHEET: &str = "Compared";
 pub const COMPARED_HEADERS: [&str; 1] = ["% of first application"];
 
+pub const NOISE_SHEET: &str = "Noise";
+pub const NOISE_HEADERS: [&str; 2] = ["Noise (% of Base)", "Threshold (% of Base)"];
+
+/// Not in [`COMPARED_SHEET`], whose columns mean the first application.
+pub const REFERENCE_SHEET: &str = "Reference";
+pub const REFERENCE_HEADERS: [&str; 1] = ["% of reference"];
+
 pub const APPLICATIONS_HEADER: [&str; 8] = [
     "Application",
     "Start",
@@ -64,6 +74,9 @@ pub const SLICE_COLUMN: u16 = 5;
 const STATEMENTS_COLUMN: u16 = 6;
 pub const VERSION_LABEL: &str = "App version";
 pub const RESPONSE_LIMIT_LABEL: &str = "No response below (% of Base)";
+/// Beside the limit, so that everything below stays where it was.
+pub const NOISE_FACTOR_LABEL: &str = "or below noise x";
+pub const REFERENCE_LABEL: &str = "Reference";
 const EXCLUDED_LABEL: &str = "Excluded ROIs";
 pub const REASONS_HEADER: [&str; 2] = ["Reason for exclusion", "ROI"];
 pub const CORRECTIONS_HEADER: [&str; 3] = ["Corrected by hand", "ROI", "Peak Row"];
@@ -181,6 +194,8 @@ pub struct FurtherSheet {
     headers: &'static [&'static str],
     /// Index of the first application it is about.
     first_application: usize,
+    /// Number of applications it needs.
+    at_least: usize,
     /// Values of a column for all ROIs; a missing one stays empty, it is not 0.
     values: fn(&Report, &ApplicationReport, usize) -> Vec<Option<f64>>,
 }
@@ -189,6 +204,7 @@ const TIMING: FurtherSheet = FurtherSheet {
     name: TIMING_SHEET,
     headers: &TIMING_HEADERS,
     first_application: 0,
+    at_least: 1,
     values: |_, application, column| {
         let value = [RoiResult::time_to_peak, RoiResult::duration][column];
         application.results.iter().map(value).collect()
@@ -199,16 +215,37 @@ const COMPARED: FurtherSheet = FurtherSheet {
     name: COMPARED_SHEET,
     headers: &COMPARED_HEADERS,
     first_application: 1,
+    at_least: 2,
     values: |report, application, _| report.percent_of_first(application),
+};
+
+const NOISE: FurtherSheet = FurtherSheet {
+    name: NOISE_SHEET,
+    headers: &NOISE_HEADERS,
+    first_application: 0,
+    at_least: 1,
+    values: |_, application, column| {
+        let value = [RoiResult::noise_percent, |r: &RoiResult| r.threshold][column];
+        let results = application.results.iter();
+        results.map(|result| Some(value(result))).collect()
+    },
+};
+
+const REFERENCE: FurtherSheet = FurtherSheet {
+    name: REFERENCE_SHEET,
+    headers: &REFERENCE_HEADERS,
+    first_application: 0,
+    at_least: 2,
+    values: |report, application, _| report.percent_of_reference(application),
 };
 
 /// Those the report has values for.
 pub fn further_sheets(report: &Report) -> impl Iterator<Item = &'static FurtherSheet> {
-    const SHEETS: [&FurtherSheet; 2] = [&TIMING, &COMPARED];
+    const SHEETS: [&FurtherSheet; 4] = [&TIMING, &COMPARED, &NOISE, &REFERENCE];
     let applications = report.applications.len();
     SHEETS
         .into_iter()
-        .filter(move |sheet| sheet.first_application < applications)
+        .filter(move |sheet| sheet.at_least <= applications)
 }
 
 impl FurtherSheet {
@@ -325,7 +362,11 @@ pub fn application_rows(
     // Below the table, each after an empty row.
     row += 2;
     cells.push(text(row, 0, RESPONSE_LIMIT_LABEL, Look::Heading));
-    cells.push(number(row, 1, report.response_limit, Look::Value));
+    cells.push(number(row, 1, report.rule.limit, Look::Value));
+    cells.push(text(row, 2, NOISE_FACTOR_LABEL, Look::Heading));
+    cells.push(number(row, 3, report.rule.noise_factor, Look::Value));
+    cells.push(text(row, 4, REFERENCE_LABEL, Look::Heading));
+    cells.push(text(row, 5, reference(report), Look::Plain));
     if !report.excluded.is_empty() {
         row += 2;
         let numbers: Vec<String> = report.excluded.iter().map(|r| r.0.to_string()).collect();
@@ -361,6 +402,16 @@ pub fn application_rows(
         cells.push(number(row, 1, roi.0 as f64, Look::Plain));
     }
     cells
+}
+
+/// The reference with the name of its application, if it is the same for all.
+fn reference(report: &Report) -> String {
+    let title = report.reference.title();
+    let index = report.reference.index(report.applications.len());
+    match index.and_then(|index| report.applications.get(index)) {
+        Some(application) => format!("{title}: {}", application.application.title()),
+        None => format!("{title} of each ROI"),
+    }
 }
 
 pub fn application_titles(report: &Report) -> Vec<String> {

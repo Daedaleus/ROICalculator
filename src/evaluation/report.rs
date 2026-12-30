@@ -6,7 +6,8 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::{
-    Corrections, Measurement, Roi, RoiError, RoiNumber, RoiResult, RowRange, Statistics, TimeAxis,
+    Corrections, Measurement, Reference, ResponseRule, Roi, RoiError, RoiNumber, RoiResult,
+    RowRange, Statistics, TimeAxis,
 };
 
 /// Number of an application, counted from 1 in the order of the inputs.
@@ -93,8 +94,11 @@ pub struct Report {
     pub rois: Vec<RoiNumber>,
     /// ROIs of the measurement that were left out on purpose.
     pub excluded: Vec<RoiNumber>,
-    /// Rises below this many percent of the baseline count as no response.
-    pub response_limit: f64,
+    /// When a rise counts as a response.
+    pub rule: ResponseRule,
+    /// What the applications are compared with; does not change any other
+    /// result.
+    pub reference: Reference,
     pub applications: Vec<ApplicationReport>,
 }
 
@@ -126,7 +130,7 @@ pub fn evaluate(
     measurement: &Measurement,
     excluded: &BTreeSet<RoiNumber>,
     corrections: &Corrections,
-    response_limit: f64,
+    rule: ResponseRule,
     applications: &[Application],
 ) -> Result<Report, EvaluationError> {
     let rois: Vec<&Roi> = measurement.included(excluded).collect();
@@ -140,17 +144,18 @@ pub fn evaluate(
     Ok(Report {
         rois: rois.iter().map(|roi| roi.number).collect(),
         excluded: excluded.iter().copied().collect(),
-        response_limit,
+        rule,
+        reference: Reference::default(),
         applications: applications
             .iter()
             .map(|application| {
                 let times = &measurement.times;
                 let mut report =
-                    evaluate_application(&rois, times, corrections, response_limit, application)?;
+                    evaluate_application(&rois, times, corrections, rule, application)?;
                 let results = left_out.iter().map(|roi| {
                     let roi = (*roi)?;
                     let correction = corrections.get(application.number, roi.number);
-                    roi.evaluate_with(application.rows, times, response_limit, correction)
+                    roi.evaluate_with(application.rows, times, rule, correction)
                         .ok()
                 });
                 report.excluded = results.collect();
@@ -164,14 +169,14 @@ fn evaluate_application(
     rois: &[&Roi],
     times: &TimeAxis,
     corrections: &Corrections,
-    response_limit: f64,
+    rule: ResponseRule,
     application: &Application,
 ) -> Result<ApplicationReport, EvaluationError> {
     let results = rois
         .iter()
         .map(|roi| {
             let correction = corrections.get(application.number, roi.number);
-            roi.evaluate_with(application.rows, times, response_limit, correction)
+            roi.evaluate_with(application.rows, times, rule, correction)
                 .map_err(|source| EvaluationError::Roi {
                     application: application.number,
                     roi: roi.number,

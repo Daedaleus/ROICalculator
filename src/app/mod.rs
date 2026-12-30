@@ -139,10 +139,10 @@ impl RoiCalculator {
         i18n::set(settings.language.resolve());
         theme::install(&cc.egui_ctx);
         cc.egui_ctx.set_theme(theme_preference(settings.appearance));
-        let response_limit = settings.response_limit;
+        let rule = settings.rule();
         Self {
             settings,
-            state: State::new(saved, response_limit),
+            state: State::new(saved, rule),
             preview: Preview::default(),
             worker: Worker::start(cc.egui_ctx.clone()),
             update: UpdateCheck::default(),
@@ -176,10 +176,8 @@ impl RoiCalculator {
                 self.settings.appearance = appearance;
                 ctx.set_theme(theme_preference(appearance));
             }
-            Action::SetResponseLimit(limit) => {
-                self.settings.response_limit = limit;
-                self.state.set_response_limit(limit);
-            }
+            Action::SetRule(rule) => self.state.set_rule(rule),
+            Action::SetReference(reference) => self.state.set_reference(reference),
             Action::SearchUpdate => self.update.start(ctx.clone()),
             Action::ChooseFile => self.choose_input(),
             Action::Open(path) => self.submit(Job::Load(path)),
@@ -368,8 +366,8 @@ impl eframe::App for RoiCalculator {
         if self.gesture.has_ended(ui.ctx()) {
             self.state.end_step();
         }
-        // Undoing may have changed it.
-        self.settings.response_limit = self.state.response_limit();
+        // Undoing may have changed it, too.
+        self.settings.set_rule(self.state.default_rule());
         if self.state.page() == Page::Export {
             let style = self.settings.figure.style();
             if let Some(job) = self.preview.next_job(&self.state, style)

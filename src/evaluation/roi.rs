@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use super::area::{PeakArea, Sample, peak_area};
+use super::noise::noise;
 use super::rows::{BASELINE_ROWS, FIRST_ROW};
 use super::{Correction, RowRange, TimeAxis};
 
@@ -28,10 +29,34 @@ pub enum RoiError {
     ZeroBaseline,
 }
 
+/// When a rise counts as a response. The highest mean of [`RESPONSE_ROWS`] rows
+/// has to reach both.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ResponseRule {
+    /// Percent of the baseline.
+    pub limit: f64,
+    /// Multiple of the noise of such a mean; 0 turns this part off.
+    pub noise_factor: f64,
+}
+
+impl ResponseRule {
+    /// Smallest rise that is a response, in percent of the baseline. `noise` is
+    /// that of single rows, in the same unit.
+    fn threshold(self, noise: f64) -> f64 {
+        // Noise is smaller in a mean.
+        let above_noise = self.noise_factor * noise / (RESPONSE_ROWS as f64).sqrt();
+        self.limit.max(above_noise)
+    }
+}
+
 /// Result of one ROI for one application.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RoiResult {
     pub baseline: f64,
+    /// Standard deviation of the noise in the baseline rows.
+    pub noise: f64,
+    /// Rise needed for a response, in percent of the baseline.
+    pub threshold: f64,
     pub peak: f64,
     /// First table row with the peak value; `None` without a response.
     pub peak_row: Option<usize>,
@@ -74,6 +99,16 @@ impl RoiResult {
     /// did not respond to it: there is nothing to compare with.
     pub fn percent_of(&self, first: &Self) -> Option<f64> {
         percent_of_first(self.amplitude, first.amplitude)
+    }
+
+    /// Noise in percent of the baseline.
+    pub fn noise_percent(&self) -> f64 {
+        PERCENT * self.noise / self.baseline.abs()
+    }
+
+    /// Signal at which a response begins.
+    pub fn threshold_level(&self) -> f64 {
+        self.baseline * (1.0 + self.threshold / PERCENT)
     }
 
     pub fn responds(&self) -> bool {
@@ -120,6 +155,8 @@ impl Roi {
         let rise = |value: f64| PERCENT * (value - baseline) / baseline;
         Ok(RoiResult {
             baseline,
+            noise: self.noise(rows),
+            threshold: 0.0,
             peak,
             peak_row: Some(peak_row),
             amplitude: rise(peak),
@@ -129,26 +166,27 @@ impl Roi {
         })
     }
 
-    /// Like [`Self::evaluate`], but without a peak if the ROI rises by less than
-    /// `limit` percent. A correction by hand comes first; a corrected peak
+    /// Like [`Self::evaluate`], but without a peak if the ROI does not respond
+    /// according to `rule`. A correction by hand comes first; a corrected peak
     /// counts only inside of the application, which may have changed since.
     pub fn evaluate_with(
         &self,
         rows: RowRange,
         times: &TimeAxis,
-        limit: f64,
+        rule: ResponseRule,
         correction: Option<Correction>,
     ) -> Result<RoiResult, RoiError> {
-        let automatic = self.evaluate(rows, times)?;
+        let mut automatic = self.evaluate(rows, times)?;
+        automatic.threshold = rule.threshold(automatic.noise_percent());
         let baseline = automatic.baseline;
         let no_response = |correction| RoiResult {
-            baseline,
             peak: baseline,
             peak_row: None,
             amplitude: 0.0,
             seconds_to_peak: None,
             area: None,
             correction,
+            ..automatic
         };
         Ok(match correction {
             Some(Correction::NoResponse) => no_response(correction),
@@ -164,7 +202,7 @@ impl Roi {
                     ..automatic
                 }
             }
-            _ if self.highest_rise(rows, baseline) < limit => no_response(None),
+            _ if self.highest_rise(rows, baseline) < automatic.threshold => no_response(None),
             _ => automatic,
         })
     }
@@ -213,6 +251,11 @@ impl Roi {
             sum += self.value(row)?;
         }
         Ok(sum / BASELINE_ROWS as f64)
+    }
+
+    fn noise(&self, rows: RowRange) -> f64 {
+        let values = rows.baseline().filter_map(|row| self.value(row).ok());
+        noise(&values.collect::<Vec<_>>()).unwrap_or(0.0)
     }
 
     fn value(&self, row: usize) -> Result<f64, RoiError> {

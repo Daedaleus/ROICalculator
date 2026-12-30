@@ -1,5 +1,6 @@
 use super::*;
 use crate::app::example;
+use crate::testutil::limit;
 use crate::testutil::measurement;
 
 fn edit(state: &mut State, number: usize, change: impl FnOnce(&mut ApplicationInput)) {
@@ -164,7 +165,7 @@ fn evaluation_is_restored_with_its_measurement() {
     assert!(!loaded.restored && loaded.excluded.is_empty());
     assert_eq!(state.inputs().len(), 2, "same applications as before");
     state.set_application_count(1);
-    let mut state = State::new(state.saved().clone(), 6.0);
+    let mut state = State::new(state.saved().clone(), Settings::default().rule());
     load(&mut state, example);
 
     let loaded = state.loaded().unwrap();
@@ -231,11 +232,11 @@ fn rows_are_set_in_the_chart_once_per_choice() {
 fn the_limit_applies_to_results_and_survives_a_reset() {
     let mut state = example::state();
     let example = state.loaded().unwrap().measurement.clone();
-    state.set_response_limit(1000.0);
+    state.set_rule(limit(1000.0));
     state.close();
     load(&mut state, example);
     let report = state.report().unwrap();
-    assert_eq!(report.response_limit, 1000.0);
+    assert_eq!(report.rule, limit(1000.0));
     assert_eq!(report.applications[0].mean_amplitude, 0.0);
 }
 
@@ -283,7 +284,7 @@ fn evaluations_of_earlier_versions_are_read() {
     let mut storage = MemoryStorage::default();
     storage.0.insert("evaluations".into(), stored.into());
     let saved: SavedEvaluations = eframe::get_value(&storage, "evaluations").unwrap();
-    let mut state = State::new(saved, 6.0);
+    let mut state = State::new(saved, Settings::default().rule());
     // Unchanged entries stay as they were, also for an earlier version.
     let mut unchanged = MemoryStorage::default();
     eframe::set_value(&mut unchanged, "evaluations", state.saved());
@@ -368,4 +369,71 @@ fn a_forgotten_measurement_does_not_come_back() {
     load(&mut state);
     state.close();
     assert!(state.evaluations().any(|(entry, _)| entry == open));
+}
+
+#[test]
+fn noise_factor_and_reference_belong_to_the_measurement() {
+    let mut state = example::state();
+    let example = state.loaded().unwrap().measurement.clone();
+    let rule = |noise_factor| ResponseRule {
+        noise_factor,
+        ..Settings::default().rule()
+    };
+    state.set_rule(rule(4.0));
+    state.set_reference(Reference::Largest);
+    load(&mut state, measurement());
+    assert_eq!(state.rule(), rule(4.0), "also for the next measurement");
+    state.set_rule(rule(7.0));
+    state.set_reference(Reference::Last);
+
+    load(&mut state, example);
+    assert_eq!(state.rule(), rule(4.0));
+    assert_eq!(state.report().unwrap().reference, Reference::Largest);
+    assert_eq!(
+        state.default_rule(),
+        rule(7.0),
+        "opening does not change it"
+    );
+    state.start_over();
+    assert_eq!(state.rule(), rule(7.0));
+    assert_eq!(state.reference(), Reference::First);
+}
+
+#[test]
+fn a_removed_application_is_no_reference() {
+    let mut state = example::state();
+    state.set_reference(Reference::Application(ApplicationNumber(2)));
+    state.set_application_count(1);
+    assert_eq!(state.reference(), Reference::First);
+}
+
+#[test]
+fn results_lost_by_the_new_rule_are_counted() {
+    let mut state = example::state();
+    let example = state.loaded().unwrap().measurement.clone();
+    assert_eq!(state.no_longer_responses(), None, "a new evaluation");
+    state.set_rule(limit(0.0));
+    let all: usize = state
+        .report()
+        .unwrap()
+        .applications
+        .iter()
+        .map(|a| a.results.len())
+        .sum();
+
+    // As version 0.7 stored it.
+    let fingerprint = example.fingerprint();
+    let mut saved = state.saved().clone();
+    let mut evaluation = saved.get(fingerprint).unwrap().clone();
+    evaluation.noise_factor = None;
+    evaluation.results.as_mut().unwrap().noise_factor = None;
+    saved.store(fingerprint, evaluation);
+
+    let mut state = State::new(saved, limit(0.0));
+    load(&mut state, example);
+    assert_eq!(state.no_longer_responses(), Some((0, all)));
+    state.set_rule(limit(1000.0));
+    assert_eq!(state.no_longer_responses(), Some((all, all)));
+    state.include_all(true);
+    assert_eq!(state.no_longer_responses(), None, "other ROIs");
 }

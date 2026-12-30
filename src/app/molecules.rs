@@ -12,7 +12,8 @@ use super::state::Failure;
 use super::update_check::UpdateStatus;
 use super::{atoms, theme};
 use crate::evaluation::{
-    Application, ApplicationReport, Correction, ExclusionReason, Labels, RoiNumber, RoiResult,
+    Application, ApplicationReport, Correction, ExclusionReason, Labels, Reference, Report,
+    ResponseRule, RoiNumber, RoiResult,
 };
 use crate::i18n::{Language, Locale};
 use crate::presets::{PresetField, Presets};
@@ -346,10 +347,10 @@ pub fn exclusion_reason(
     (selected.as_ref() != current).then_some(selected)
 }
 
-/// Limit below which a ROI does not react; returns the new one after a change.
-pub fn response_limit(ui: &mut Ui, current: f64) -> Option<f64> {
-    let mut limit = current;
-    let value = DragValue::new(&mut limit)
+/// When a ROI does not react; returns the new rule after a change.
+pub fn response_rule(ui: &mut Ui, current: ResponseRule) -> Option<ResponseRule> {
+    let mut rule = current;
+    let value = DragValue::new(&mut rule.limit)
         .range(0.0..=100.0)
         .speed(0.1)
         .max_decimals(1)
@@ -358,7 +359,41 @@ pub fn response_limit(ui: &mut Ui, current: f64) -> Option<f64> {
     ui.add(value)
         .labelled_by(label.id)
         .on_hover_text(tr!("input.response_limit_help"));
-    (limit != current).then_some(limit)
+    let value = DragValue::new(&mut rule.noise_factor)
+        .range(0.0..=50.0)
+        .speed(0.1)
+        .max_decimals(1)
+        .suffix(" ×");
+    let label = ui.label(tr!("input.noise_factor"));
+    ui.add(value)
+        .labelled_by(label.id)
+        .on_hover_text(tr!("input.noise_factor_help"));
+    ui.label(tr!("input.noise"));
+    (rule != current).then_some(rule)
+}
+
+/// Which response the others are compared with; returns a new choice.
+pub fn reference(ui: &mut Ui, report: &Report) -> Option<Reference> {
+    let current = report.reference;
+    let mut selected = current;
+    ui.horizontal(|ui| {
+        let label = ui.label(tr!("compared.reference"));
+        let applications = report.applications.iter();
+        let applications = applications.map(|a| Reference::Application(a.application.number));
+        let choices = [Reference::First, Reference::Last, Reference::Largest];
+        ComboBox::from_id_salt("reference")
+            .selected_text(present::reference(current, report))
+            .width(theme::REASON_WIDTH)
+            .show_ui(ui, |ui| {
+                for choice in choices.into_iter().chain(applications) {
+                    let name = present::reference(choice, report);
+                    ui.selectable_value(&mut selected, choice, name);
+                }
+            })
+            .response
+            .labelled_by(label.id);
+    });
+    (selected != current).then_some(selected)
 }
 
 pub enum ApplicationChange {
@@ -435,8 +470,11 @@ pub fn roi_result(
         }
     });
     let details = RichText::new(present::roi_details(result)).color(colors.weak_text);
-    ui.label(details)
-        .on_hover_text(present::roi_result(application, result));
+    ui.label(details).on_hover_text(format!(
+        "{}\n{}",
+        present::roi_result(application, result),
+        present::threshold(result)
+    ));
     // Also when empty, so that nothing below moves from ROI to ROI.
     atoms::weak_text(ui, present::roi_timing(result)).on_hover_text(tr!("results.timing_help"));
     change

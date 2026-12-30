@@ -5,8 +5,8 @@
 
 use crate::evaluation::{
     Application, ApplicationNumber, ApplicationReport, BASELINE_ROWS, EvaluationError,
-    ExclusionReason, Labels, Report, RoiError, RoiNumber, RoiResult, RowRange, RowRangeError,
-    Statistics,
+    ExclusionReason, Labels, Reference, Report, RoiError, RoiNumber, RoiResult, RowRange,
+    RowRangeError, Statistics,
 };
 use crate::figure::FigureError;
 use crate::overview::{Category, Comparison, Group, Level, Measure};
@@ -218,7 +218,11 @@ pub fn group_name(group: &Group) -> String {
 
 /// Peak, base and area of a ROI on one line.
 pub fn roi_details(result: &RoiResult) -> String {
-    let baseline = tr!("results.base", baseline = result.baseline : {:.1});
+    let baseline = tr!(
+        "results.base",
+        baseline = result.baseline : {:.1},
+        noise = result.noise : {:.1}
+    );
     let text = match (result.peak_row, result.auc()) {
         (Some(row), Some(auc)) => tr!(
             "results.details_with_auc",
@@ -232,6 +236,29 @@ pub fn roi_details(result: &RoiResult) -> String {
     match result.correction {
         Some(_) => tr!("results.corrected", result = text),
         None => text,
+    }
+}
+
+/// Noise of a ROI, and where a response begins.
+pub fn threshold(result: &RoiResult) -> String {
+    tr!(
+        "results.threshold",
+        noise = result.noise_percent() : {:.1},
+        level = result.threshold_level() : {:.1},
+        rise = result.threshold : {:.1}
+    )
+}
+
+pub fn reference(reference: Reference, report: &Report) -> String {
+    match reference {
+        Reference::First => tr!("compared.first"),
+        Reference::Last => tr!("compared.last"),
+        Reference::Largest => tr!("compared.largest"),
+        Reference::Application(_) => {
+            let index = reference.index(report.applications.len()).unwrap_or(0);
+            let application = report.applications.get(index);
+            application.map_or_else(String::new, |a| application_title(&a.application))
+        }
     }
 }
 

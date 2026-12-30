@@ -7,7 +7,9 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::evaluation::{Corrections, ExclusionReasons, Fingerprint, Labels, Report, RoiNumber};
+use crate::evaluation::{
+    Corrections, ExclusionReasons, Fingerprint, Labels, Reference, Report, RoiNumber,
+};
 
 /// Increase when the stored format changes, and migrate older versions.
 const VERSION: u32 = 1;
@@ -37,6 +39,13 @@ pub struct SavedEvaluation {
     /// Missing in evaluations of earlier versions.
     #[serde(default, skip_serializing_if = "ExclusionReasons::is_empty")]
     pub exclusion_reasons: ExclusionReasons,
+    /// See [`crate::evaluation::ResponseRule`]. Missing in evaluations up to
+    /// version 0.7.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noise_factor: Option<f64>,
+    /// Missing in evaluations up to version 0.7.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub reference: Reference,
     /// Where the measurement was last opened. Missing in evaluations of earlier
     /// versions.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -53,6 +62,9 @@ pub struct SavedEvaluation {
 #[derive(Debug, Default, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SavedResults {
     pub response_limit: f64,
+    /// Missing in results up to version 0.7: their noise did not count.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noise_factor: Option<f64>,
     /// In percent, for each application.
     pub amplitudes: Vec<Vec<f64>>,
 }
@@ -63,12 +75,17 @@ impl SavedResults {
         let round = |value: f64| (100.0 * value).round() / 100.0;
         let applications = report.applications.iter();
         Self {
-            response_limit: report.response_limit,
+            response_limit: report.rule.limit,
+            noise_factor: Some(report.rule.noise_factor),
             amplitudes: applications
                 .map(|a| a.results.iter().map(|r| round(r.amplitude)).collect())
                 .collect(),
         }
     }
+}
+
+fn is_default(reference: &Reference) -> bool {
+    *reference == Reference::default()
 }
 
 /// What the list of earlier evaluations shows beside the inputs.

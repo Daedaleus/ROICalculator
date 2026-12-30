@@ -6,12 +6,20 @@ use calamine::{Data, Reader, Xlsx, open_workbook};
 use rust_xlsxwriter::Workbook;
 
 use crate::evaluation::{
-    Application, ApplicationNumber, Correction, Corrections, FIRST_ROW, Measurement, Report, Roi,
-    RoiNumber, RowRange, TimeAxis, evaluate,
+    Application, ApplicationNumber, Correction, Corrections, FIRST_ROW, Measurement, Report,
+    ResponseRule, Roi, RoiNumber, RowRange, TimeAxis, evaluate,
 };
 
 pub fn rows(start: usize, end: usize) -> RowRange {
     RowRange::new(start, end).unwrap()
+}
+
+/// Rule that ignores the noise.
+pub fn limit(limit: f64) -> ResponseRule {
+    ResponseRule {
+        limit,
+        noise_factor: 0.0,
+    }
 }
 
 pub fn application(number: usize, name: &str, rows: RowRange) -> Application {
@@ -78,7 +86,14 @@ fn report_with(corrections: &Corrections) -> Report {
         application(2, "", rows(90, 95)),
     ];
     let excluded = [RoiNumber(2)].into();
-    evaluate(&measurement(), &excluded, corrections, 0.0, &applications).unwrap()
+    evaluate(
+        &measurement(),
+        &excluded,
+        corrections,
+        limit(0.0),
+        &applications,
+    )
+    .unwrap()
 }
 
 /// Writes a measurement table: headings, then labels, time and one column per
