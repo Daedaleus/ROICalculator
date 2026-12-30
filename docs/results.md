@@ -16,10 +16,12 @@ Both are saved, or none of them.
 | Sheet | Content |
 |---|---|
 | `Results` | One row per ROI, and for each application `Base`, `Peak`, `norm Amp` and `AUC` side by side. Amplitudes are Excel formulas, peaks corrected by hand are coloured |
-| `Applications` | For each measurement: animal, slice, sex, group, experiment type, app version, rows used, treatments, means, limit for no response, peaks corrected by hand, left out ROIs with reasons |
+| `Applications` | For each measurement: animal, slice, sex, group, experiment type, app version, rows used, treatments, means, limits for no response, reference of the comparison, peaks corrected by hand, left out ROIs with reasons |
 | `Summary` | Statistics for each application, see below |
 | `Timing` | In the same rows as `Results`: seconds until the peak and how long it lasts. Empty without a response |
-| `Compared` | In the same rows, from the second application on: `norm Amp` in % of the [first application](calculation.md#compared-with-the-first-application) |
+| `Compared` | In the same rows, from the second application on: `norm Amp` in % of the first application, whatever reference is chosen |
+| `Noise` | In the same rows: noise, and the rise needed for a [response](calculation.md#no-response), both in % of the base |
+| `Reference` | In the same rows: `norm Amp` in % of the [chosen reference](calculation.md#applications-compared); `Applications` names it |
 
 ROIs that were left out are missing in the results; the others keep their number.
 The values are explained in [Calculation](calculation.md).
@@ -46,6 +48,10 @@ file leaves them out.
 | `excluded`, `exclusion_reason` | Whether and why the ROI was left out |
 | `time_to_peak_s`, `duration_s` | When the peak comes and how long it lasts; since version 0.6 |
 | `percent_of_first` | `norm Amp` in % of the first application; since version 0.6 |
+| `noise_percent`, `response_threshold_percent` | Noise, and the rise needed for a response, in % of the base; since version 0.8 |
+| `noise_factor` | k of the rule for a response; since version 0.8 |
+| `reference`, `reference_application` | Chosen reference, and which application it is for this ROI; since version 0.8 |
+| `percent_of_reference` | `norm Amp` in % of the reference; since version 0.8 |
 
 The file is UTF-8 with commas, decimal points and all digits. Missing values are
 `NA`: statements left empty, the peak row and the times without a response, area
@@ -100,7 +106,7 @@ files <- list.files(pattern = "^name_.*long\\.csv$")
 data <- dplyr::bind_rows(lapply(files, read.csv))
 ```
 
-CSV files up to version 0.5 have fewer columns. If a measurement is added, the
+CSV files up to version 0.7 have fewer columns. If a measurement is added, the
 rows before get `NA` there.
 
 Measurements can be added to files of version 0.2, too. What the file contains
@@ -111,8 +117,8 @@ about its earlier measurements is not changed:
 - Sex, group, experiment type, treatments and reasons are missing for them, and
   they have no CSV file. To get both, load the measurement again, evaluate it and
   export it under a new name.
-- Files up to version 0.5 have no sheets `Timing` and `Compared`. They are
-  added; the rows of the earlier measurements stay empty there.
+- Files up to version 0.5 have no sheets `Timing` and `Compared`, those up to 0.7
+  no `Noise` and `Reference`. They are added; the rows of the earlier measurements stay empty there.
 - Only the sheet `Summary` is calculated again, as before.
 
 Files without the column `AUC`, as before version 0.2, are refused and stay as
@@ -127,7 +133,7 @@ they are.
 
 *Compare all measurements* on the start page shows the `norm Amp` of every
 application by group, sex or type, without an Excel file. It can also show each
-cell in % of its [first response](calculation.md#compared-with-the-first-application).
+cell in % of its first response, also if another reference was chosen for a measurement.
 
 - **n** can be cells, slices or animals, with the same rules as in the
   [statistics](#statistics). If an animal is missing, there is no result per
@@ -140,7 +146,8 @@ cell in % of its [first response](calculation.md#compared-with-the-first-applica
 - Only complete evaluations can be compared. Those of versions up to 0.5 have to
   be opened once.
 - A note appears if the measurements were evaluated with different limits for
-  *No response*.
+  *No response*. Those of versions up to 0.7 have to be opened once, so that
+  noise counts in them, too.
 
 The page describes the data. It does not test whether a difference is
 significant; use the CSV files for that.

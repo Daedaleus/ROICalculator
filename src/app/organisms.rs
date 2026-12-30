@@ -15,8 +15,8 @@ use super::state::{Focus, Loaded, MAX_APPLICATIONS, State, Visible};
 use super::update_check::UpdateStatus;
 use super::{atoms, molecules, theme};
 use crate::evaluation::{
-    ApplicationNumber, Correction, ExclusionReason, Fingerprint, Labels, RoiNumber, RowRange,
-    Statistics,
+    ApplicationNumber, Correction, ExclusionReason, Fingerprint, Labels, Reference, ResponseRule,
+    RoiNumber, RowRange, Statistics,
 };
 use crate::i18n::Language;
 use crate::overview::{self, Category, Comparison, Level, Measure, Selection};
@@ -31,7 +31,8 @@ const TABLE_SPACING: [f32; 2] = [18.0, 8.0];
 pub enum Action {
     SetLanguage(Language),
     SetAppearance(Appearance),
-    SetResponseLimit(f64),
+    SetRule(ResponseRule),
+    SetReference(Reference),
     SearchUpdate,
     /// Asks for the file.
     ChooseFile,
@@ -295,6 +296,7 @@ pub fn signal(ui: &mut Ui, state: &State, loaded: &Loaded, height: f32) -> Optio
     let focused = loaded.focused_roi().map(|roi| Focused {
         roi,
         results: results.iter().map(|(_, result)| result).collect(),
+        rows: results.iter().map(|(a, _)| a.rows).collect(),
     });
     let applications: Vec<_> = state.valid_rows().collect();
     let inputs = applications.iter().map(|(number, _)| {
@@ -383,8 +385,8 @@ pub fn applications(ui: &mut Ui, state: &State, presets: &mut Presets) -> Option
     action
 }
 
-/// Number of applications and the limit for a response.
-pub fn evaluation_settings(ui: &mut Ui, state: &State, response_limit: f64) -> Option<Action> {
+/// Number of applications and the rule for a response.
+pub fn evaluation_settings(ui: &mut Ui, state: &State) -> Option<Action> {
     let mut action = None;
     let count = state.inputs().len();
     ui.horizontal_wrapped(|ui| {
@@ -397,8 +399,8 @@ pub fn evaluation_settings(ui: &mut Ui, state: &State, response_limit: f64) -> O
             action = Some(Action::SetApplicationCount(count - 1));
         }
         ui.add_space(theme::SECTION_SPACING);
-        if let Some(limit) = molecules::response_limit(ui, response_limit) {
-            action = Some(Action::SetResponseLimit(limit));
+        if let Some(rule) = molecules::response_rule(ui, state.rule()) {
+            action = Some(Action::SetRule(rule));
         }
     });
     action
@@ -606,6 +608,9 @@ pub fn comparisons(ui: &mut Ui, state: &State) -> Option<Action> {
         let text = tr!("overview.different_limits", low = low, high = high);
         atoms::error_text(ui, text);
     }
+    if overview::different_noise_factors(evaluations()) {
+        atoms::error_text(ui, tr!("overview.different_noise_factors"));
+    }
     // The same axis everywhere, so that the applications can be compared, too.
     let groups = comparisons.iter().flat_map(|comparison| &comparison.groups);
     let values = groups.flat_map(|group| group.values.iter().flatten());
@@ -704,17 +709,16 @@ fn comparison_table(ui: &mut Ui, comparison: &Comparison) {
     });
 }
 
-/// Every cell in percent of its first response, if there is more than one
+/// Every cell in percent of its reference, if there is more than one
 /// application.
-pub fn compared_with_first(ui: &mut Ui, state: &State, loaded: &Loaded) {
-    let Some(report) = state
+pub fn compared(ui: &mut Ui, state: &State, loaded: &Loaded) -> Option<Action> {
+    let report = state
         .report()
-        .filter(|report| report.applications.len() > 1)
-    else {
-        return;
-    };
+        .filter(|report| report.applications.len() > 1)?;
     let applications = report.applications.iter();
-    let values: Vec<_> = applications.map(|a| report.percent_of_first(a)).collect();
+    let values: Vec<_> = applications
+        .map(|a| report.percent_of_reference(a))
+        .collect();
     let lines = report.rois.iter().enumerate().filter_map(|(index, roi)| {
         let values = values.iter().map(|values| values[index]);
         Some(Line {
@@ -726,13 +730,17 @@ pub fn compared_with_first(ui: &mut Ui, state: &State, loaded: &Loaded) {
     let lines: Vec<Line> = lines.collect();
     ui.separator();
     ui.heading(tr!("compared.title"));
+    let reference = molecules::reference(ui, report);
+    let action = reference.map(Action::SetReference);
     atoms::weak_text(ui, tr!("compared.help"));
     let (used, all) = (lines.len(), report.rois.len());
     if used < all {
-        atoms::weak_text(ui, tr!("compared.missing", used = used, all = all));
+        let missing = all - used;
+        let text = tr!("compared.missing", missing = missing, all = all);
+        atoms::weak_text(ui, text);
     }
     if lines.is_empty() {
-        return;
+        return action;
     }
     let names = report.applications.iter();
     let names = names.map(|a| present::application_title(&a.application));
@@ -744,8 +752,12 @@ pub fn compared_with_first(ui: &mut Ui, state: &State, loaded: &Loaded) {
             ui.add_space(theme::SECTION_SPACING);
             Grid::new("compared").spacing(TABLE_SPACING).show(ui, |ui| {
                 statistics_headings(ui, None);
-                // The first one is 100 % for every cell.
-                for (name, values) in names.iter().zip(&values).skip(1) {
+                // The reference is 100 % for every cell.
+                let reference = report.reference.index(names.len());
+                for (index, (name, values)) in names.iter().zip(&values).enumerate() {
+                    if reference == Some(index) {
+                        continue;
+                    }
                     let values: Vec<f64> = values.iter().flatten().copied().collect();
                     if let Some(statistics) = Statistics::of(&values) {
                         ui.label(theme::strong_body(name));
@@ -756,4 +768,5 @@ pub fn compared_with_first(ui: &mut Ui, state: &State, loaded: &Loaded) {
             });
         });
     });
+    action
 }

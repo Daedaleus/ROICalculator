@@ -466,7 +466,7 @@ fn measurements_are_compared_on_their_own_page() {
 fn applications_are_compared_below_the_results() {
     let shows = |state: State| {
         let texts = texts_above(draw_high(&state), f32::INFINITY);
-        let title = "Im Vergleich zur ersten Applikation";
+        let title = "Applikationen im Vergleich";
         texts.iter().any(|(text, _)| text == title)
     };
     assert!(shows(example::state()));

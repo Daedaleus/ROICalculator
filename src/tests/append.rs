@@ -239,6 +239,8 @@ fn times_are_added_to_files_without_them() {
     edit(&path, |workbook| {
         workbook.remove_sheet_by_name("Timing").unwrap();
         workbook.remove_sheet_by_name("Compared").unwrap();
+        workbook.remove_sheet_by_name("Noise").unwrap();
+        workbook.remove_sheet_by_name("Reference").unwrap();
     });
     append_report(&report(), &Details::default(), Path::new(SECOND), &path).unwrap();
     let timing = sheet_rows(&path, "Timing");
@@ -248,6 +250,12 @@ fn times_are_added_to_files_without_them() {
     let compared = sheet_rows(&path, "Compared");
     assert_eq!(compared[0][2], "Application 2");
     assert_eq!(compared[4], ["experiment 2", "1", "0"]);
+
+    assert_eq!(
+        sheet_rows(&path, "Reference")[4][..3],
+        ["experiment 2", "1", "100"]
+    );
+    assert_eq!(sheet_rows(&path, "Noise")[4][..2], ["experiment 2", "1"]);
 
     let third = Path::new("experiment 3.xls");
     append_report(&report(), &Details::default(), third, &path).unwrap();

@@ -30,7 +30,7 @@ point inwards: `app` > `workbook` > `evaluation`.
 
 | Module | Purpose |
 |---|---|
-| `evaluation/` | Domain logic without files or interface: `rows` (range of an application), `roi` (baseline, peak, amplitude), `area` (area of a peak, like OriginPro), `measurement` (all ROIs and times of a table), `correction` (peaks corrected by hand), `report` (all ROIs and applications), `statistics` (mean, SD, SEM), `labels` (animal, slice, group and more), `exclusion` (reasons for left out ROIs), `trace` (mean signal, normalized) |
+| `evaluation/` | Domain logic without files or interface: `rows` (range of an application), `roi` (baseline, peak, amplitude), `area` (area of a peak, like OriginPro), `noise` (spread without a response), `reference` (what applications are compared with), `measurement` (all ROIs and times of a table), `correction` (peaks corrected by hand), `report` (all ROIs and applications), `statistics` (mean, SD, SEM), `labels` (animal, slice, group and more), `exclusion` (reasons for left out ROIs), `trace` (mean signal, normalized) |
 | `workbook/` | Exported files and Excel: `read` (measurement table), `biff2` (Excel 2 files, which calamine cannot read), `write` (results as new file), `append` (results added to a file), `csv` (long format for statistics), `files` (saves both together), `layout` (cells of both), `summary` (statistics over cells, slices and animals) |
 | `figure/` | Image of the mean signal or one ROI: `svg` draws it, `scale_bar` finds its place, PNG is rendered from the same drawing |
 | `present` | Display texts for results and errors |

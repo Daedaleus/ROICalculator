@@ -53,15 +53,30 @@ chart.row:
 chart.seconds:
   de: "%{seconds} s"
   en: "%{seconds} s"
+chart.threshold:
+  de: "Grenze für eine Reaktion"
+  en: "Threshold for a response"
+compared.first:
+  de: "Erste Applikation"
+  en: "First application"
 compared.help:
-  de: "norm Amp jeder Zelle in % ihrer ersten Reaktion."
-  en: "norm Amp of each cell in % of its first response."
+  de: "norm Amp jeder Zelle in % ihrer Bezugs-Reaktion."
+  en: "norm Amp of each cell in % of its reference response."
+compared.largest:
+  de: "Größte Reaktion jeder Zelle"
+  en: "Largest response of each cell"
+compared.last:
+  de: "Letzte Applikation"
+  en: "Last application"
 compared.missing:
-  de: "%{used} von %{all} ROIs: Die übrigen reagieren nicht auf die erste Applikation und haben keinen Bezugswert."
-  en: "%{used} of %{all} ROIs: the others do not respond to the first application and have no reference."
+  de: "%{missing} von %{all} ROIs fehlen hier: Sie haben keine Bezugs-Reaktion."
+  en: "%{missing} of %{all} ROIs are left out here: they have no response as reference."
+compared.reference:
+  de: "Bezug (100 %):"
+  en: "Reference (100 %):"
 compared.title:
-  de: "Im Vergleich zur ersten Applikation"
-  en: "Compared with the first application"
+  de: "Applikationen im Vergleich"
+  en: "Applications compared"
 correction.automatic:
   de: "Zurück zu automatisch"
   en: "Back to automatic"
@@ -263,6 +278,15 @@ input.name:
 input.no_rois:
   de: "Keine"
   en: "None"
+input.noise:
+  de: "Rauschen"
+  en: "noise"
+input.noise_factor:
+  de: "oder unter"
+  en: "or below"
+input.noise_factor_help:
+  de: "Das Mittel aus 3 Zeilen muss die Base auch um so viel übersteigen, gemessen am Rauschen der ROI in den 40 Zeilen vor dem Start. Höher: weniger Rauschen zählt als Reaktion, aber schwache Reaktionen gehen eher verloren. Mit 0 zählt das Rauschen nicht. Wird mit der Auswertung gespeichert."
+  en: "The mean of 3 rows also has to rise this far above the base, measured by the noise of the ROI in the 40 rows before the start. Higher: less noise counts as a response, but weak responses are lost more easily. With 0 the noise does not count. Saved with the evaluation."
 input.place:
   de: "Im Grafen"
   en: "In chart"
@@ -276,8 +300,8 @@ input.response_limit:
   de: "Keine Reaktion unter"
   en: "No response below"
 input.response_limit_help:
-  de: "Steigt das Mittel aus 3 Zeilen nirgends so weit über die Base, zählt die ROI als keine Reaktion: Amplitude und AUC sind 0. Mit 0 % ist die Regel aus."
-  en: "If the mean of 3 rows never rises this far above the base, the ROI counts as no response: amplitude and AUC are 0. With 0 % the rule is off."
+  de: "Steigt das Mittel aus 3 Zeilen nirgends so weit über die Base, zählt die ROI als keine Reaktion: Amplitude und AUC sind 0. Mit 0 % ist diese Grenze aus."
+  en: "If the mean of 3 rows never rises this far above the base, the ROI counts as no response: amplitude and AUC are 0. With 0 % this limit is off."
 input.rois:
   de: "%{used} von %{all} ROIs verwendet"
   en: "%{used} of %{all} ROIs used"
@@ -326,6 +350,9 @@ overview.count:
 overview.different_limits:
   de: "Achtung: Die Grenze für „keine Reaktion“ ist nicht überall gleich (%{low} bis %{high} %)."
   en: "Note: the limit for no response is not the same everywhere (%{low} to %{high} %)."
+overview.different_noise_factors:
+  de: "Achtung: Das Rauschen zählt nicht in allen Auswertungen gleich. Messungen aus Version 0.7 und älter einmal öffnen, damit die neue Regel gilt."
+  en: "Note: noise does not count the same in all evaluations. Open measurements from version 0.7 and earlier once to apply the new rule."
 overview.experiment_type:
   de: "Art"
   en: "Type"
@@ -411,8 +438,8 @@ results.back:
   de: "Zurück zu den ROIs"
   en: "Back to the ROIs"
 results.base:
-  de: "Base %{baseline}"
-  en: "base %{baseline}"
+  de: "Base %{baseline}, Rauschen %{noise}"
+  en: "base %{baseline}, noise %{noise}"
 results.corrected:
   de: "%{result} (von Hand)"
   en: "%{result} (by hand)"
@@ -467,6 +494,9 @@ results.summary:
 results.tables:
   de: "Tabellen"
   en: "Tables"
+results.threshold:
+  de: "Rauschen %{noise} % der Base, Reaktion ab %{level} (+%{rise} %)"
+  en: "Noise %{noise} % of the base, response from %{level} (+%{rise} %)"
 results.time_to_peak:
   de: "Peak nach %{peak} s"
   en: "Peak after %{peak} s"
@@ -500,6 +530,9 @@ saved.exported:
 saved.help:
   de: "Zeilen, ausgelassene ROIs und Korrekturen sind noch da."
   en: "Rows, left out ROIs and corrections are still there."
+saved.no_longer_responses:
+  de: "Neue Regel: %{lost} von %{all} Ergebnissen dieser Auswertung waren früher eine Reaktion und liegen jetzt im Rauschen."
+  en: "New rule: %{lost} of %{all} results of this evaluation were a response before and are now within the noise."
 saved.none:
   de: "Hier stehen später die Messungen, die du schon ausgewertet hast."
   en: "Measurements you have evaluated will be listed here."

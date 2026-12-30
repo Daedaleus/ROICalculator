@@ -1,5 +1,5 @@
 use super::*;
-use crate::testutil::{roi, rows, times, values};
+use crate::testutil::{limit, roi, rows, times, values};
 
 fn evaluate(roi: &Roi, start: usize, end: usize) -> Result<RoiResult, RoiError> {
     roi.evaluate(rows(start, end), &times(100))
@@ -27,7 +27,7 @@ fn area_belongs_to_the_used_peak() {
     let automatic = evaluate(&roi, 60, 70).unwrap();
     assert_eq!(automatic.auc(), Some(400.0));
     let correction = Some(Correction::Peak(68));
-    let corrected = roi.evaluate_with(rows(60, 70), &times(100), 0.0, correction);
+    let corrected = roi.evaluate_with(rows(60, 70), &times(100), limit(0.0), correction);
     assert_eq!(corrected.unwrap().auc(), Some(300.0));
 }
 
@@ -96,7 +96,7 @@ fn points_carry_their_table_row() {
 fn corrections_replace_the_highest_value() {
     let roi = roi(1, &values(100, &[(62, 30.0), (68, 25.0)]));
     let corrected = |correction| {
-        roi.evaluate_with(rows(60, 70), &times(100), 0.0, Some(correction))
+        roi.evaluate_with(rows(60, 70), &times(100), limit(0.0), Some(correction))
             .unwrap()
     };
     let peak = corrected(Correction::Peak(68));
@@ -115,7 +115,7 @@ fn corrections_replace_the_highest_value() {
 fn corrected_peaks_outside_of_the_application_do_not_count() {
     let roi = roi(1, &values(100, &[(62, 30.0)]));
     let correction = Some(Correction::Peak(71));
-    let result = roi.evaluate_with(rows(60, 70), &times(100), 0.0, correction);
+    let result = roi.evaluate_with(rows(60, 70), &times(100), limit(0.0), correction);
     assert_eq!(result, evaluate(&roi, 60, 70));
 }
 
@@ -123,7 +123,7 @@ fn corrected_peaks_outside_of_the_application_do_not_count() {
 fn small_rises_and_single_rows_are_no_response() {
     let evaluate = |exceptions: &[(usize, f64)], correction| {
         let roi = roi(1, &values(100, exceptions));
-        roi.evaluate_with(rows(60, 70), &times(100), 6.0, correction)
+        roi.evaluate_with(rows(60, 70), &times(100), limit(6.0), correction)
             .unwrap()
     };
     // Means of three rows: +5 %, +10 %.
@@ -141,7 +141,7 @@ fn small_rises_and_single_rows_are_no_response() {
 #[test]
 fn the_limit_works_with_fewer_than_three_rows() {
     let roi = roi(1, &values(100, &[(60, 15.0)]));
-    let result = roi.evaluate_with(rows(60, 60), &times(100), 6.0, None);
+    let result = roi.evaluate_with(rows(60, 60), &times(100), limit(6.0), None);
     assert_eq!(result.unwrap().peak, 15.0);
 }
 
@@ -155,10 +155,10 @@ fn times_belong_to_a_response() {
     assert_eq!(result.duration(), Some(between));
 
     let correction = Some(Correction::Peak(68));
-    let later = data.evaluate_with(rows(60, 70), &times(100), 0.0, correction);
+    let later = data.evaluate_with(rows(60, 70), &times(100), limit(0.0), correction);
     assert_eq!(later.unwrap().time_to_peak(), None, "no rise there");
     let correction = Some(Correction::NoResponse);
-    let none = data.evaluate_with(rows(60, 70), &times(100), 0.0, correction);
+    let none = data.evaluate_with(rows(60, 70), &times(100), limit(0.0), correction);
     let none = none.unwrap();
     assert_eq!((none.time_to_peak(), none.duration()), (None, None));
     let without_times = data.evaluate(rows(60, 70), &TimeAxis::default()).unwrap();
@@ -181,4 +181,48 @@ fn compared_with_the_first_response() {
     assert_eq!(percent_of_first(30.0, 40.0), Some(75.0));
     assert_eq!(percent_of_first(0.0, 40.0), Some(0.0));
     assert_eq!(percent_of_first(30.0, 0.0), None, "no reference");
+}
+
+/// Baseline of 100 with a noise of 14.826 in single rows, and a peak over
+/// three rows.
+fn noisy(peak: f64) -> Roi {
+    let value = |row: usize| match row {
+        64..=66 => peak,
+        _ if row % 2 == 0 => 90.0,
+        _ => 110.0,
+    };
+    roi(1, &(2..=100).map(value).collect::<Vec<_>>())
+}
+
+#[test]
+fn a_response_has_to_stand_out_from_the_noise() {
+    let rule = |limit, noise_factor| ResponseRule {
+        limit,
+        noise_factor,
+    };
+    let evaluate = |peak, rule| {
+        let result = noisy(peak).evaluate_with(rows(60, 70), &times(100), rule, None);
+        result.unwrap()
+    };
+    // 4 x 14.826 / sqrt(3) = 34.2 %
+    let weak = evaluate(134.0, rule(5.0, 4.0));
+    assert_eq!((weak.amplitude, weak.peak_row), (0.0, None));
+    assert!((weak.noise_percent() - 14.826).abs() < 1e-9);
+    assert!((weak.threshold - 34.239).abs() < 1e-3);
+    assert!((weak.threshold_level() - 134.239).abs() < 1e-3);
+    assert_eq!(evaluate(135.0, rule(5.0, 4.0)).amplitude, 35.0);
+    // Both parts count, and each can be turned off.
+    assert!(!evaluate(135.0, rule(40.0, 4.0)).responds());
+    assert!(evaluate(134.0, rule(5.0, 0.0)).responds());
+}
+
+#[test]
+fn corrections_by_hand_ignore_the_noise() {
+    let rule = ResponseRule {
+        limit: 5.0,
+        noise_factor: 50.0,
+    };
+    let correction = Some(Correction::Peak(65));
+    let result = noisy(134.0).evaluate_with(rows(60, 70), &times(100), rule, correction);
+    assert_eq!(result.unwrap().amplitude, 34.0);
 }

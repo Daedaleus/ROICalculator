@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use eframe::egui::{Context, Id};
 
-use crate::evaluation::{Corrections, Details, RoiNumber};
+use crate::evaluation::{Corrections, Details, Reference, ResponseRule, RoiNumber};
 use crate::saved::ApplicationInput;
 
 const MAX_STEPS: usize = 200;
@@ -19,7 +19,8 @@ pub struct Decisions {
     pub excluded: BTreeSet<RoiNumber>,
     pub corrections: Corrections,
     pub details: Details,
-    pub response_limit: f64,
+    pub rule: ResponseRule,
+    pub reference: Reference,
 }
 
 impl Decisions {

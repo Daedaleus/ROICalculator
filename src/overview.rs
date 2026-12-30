@@ -154,6 +154,14 @@ pub fn different_limits<'a>(
     range.filter(|(low, high)| low != high)
 }
 
+/// Whether the noise counted differently, e.g. not at all in evaluations of
+/// versions up to 0.7 that were not opened since.
+pub fn different_noise_factors<'a>(evaluations: impl Iterator<Item = &'a SavedEvaluation>) -> bool {
+    let mut factors = compared(evaluations).map(|(_, results)| results.noise_factor);
+    let first = factors.next();
+    factors.any(|factor| Some(factor) != first)
+}
+
 /// All applications in the order in which they were given. The same name with
 /// another treatment is another application.
 pub fn compare<'a>(

@@ -1,6 +1,6 @@
 use super::*;
 use crate::testutil::{
-    application, corrected_report, measurement, report, roi, rows, times, values,
+    application, corrected_report, limit, measurement, report, roi, rows, times, values,
 };
 
 #[test]
@@ -28,7 +28,13 @@ fn evaluates_every_included_roi_for_every_application() {
 fn needs_an_included_roi() {
     let all = [1, 2, 3].map(RoiNumber).into();
     assert_eq!(
-        evaluate(&measurement(), &all, &Corrections::default(), 0.0, &[]),
+        evaluate(
+            &measurement(),
+            &all,
+            &Corrections::default(),
+            limit(0.0),
+            &[]
+        ),
         Err(EvaluationError::NoRois)
     );
 }
@@ -47,7 +53,7 @@ fn error_names_application_and_roi() {
         &measurement,
         &BTreeSet::new(),
         &Corrections::default(),
-        0.0,
+        limit(0.0),
         &applications,
     )
     .unwrap_err();

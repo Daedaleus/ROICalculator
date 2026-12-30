@@ -246,6 +246,10 @@ fn review(
                         }
                     });
                 }
+                if let Some((lost, all)) = state.no_longer_responses().filter(|(n, _)| *n > 0) {
+                    let text = tr!("saved.no_longer_responses", lost = lost, all = all);
+                    atoms::weak_text(ui, text).on_hover_text(tr!("input.noise_factor_help"));
+                }
                 organisms::job_status(ui, state);
                 action = organisms::roi_header(ui, state, loaded, &mut presets).or(action.take());
                 let (low, high) = theme::CHART_HEIGHT.into_inner();
@@ -253,9 +257,8 @@ fn review(
                 action = organisms::signal(ui, state, loaded, chart).or(action.take());
                 ui.separator();
                 action = organisms::applications(ui, state, &mut presets).or(action.take());
-                action = organisms::evaluation_settings(ui, state, settings.response_limit)
-                    .or(action.take());
-                organisms::compared_with_first(ui, state, loaded);
+                action = organisms::evaluation_settings(ui, state).or(action.take());
+                action = organisms::compared(ui, state, loaded).or(action.take());
             });
         });
     if presets != settings.presets {

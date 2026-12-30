@@ -35,9 +35,11 @@ application of a substance.
   every change is calculated at once
 - **Interactive chart:** drag start and end of an application, click the right
   peak if the program took the wrong one
+- **Noise is no response:** the limit follows the noise of each ROI and is shown
+  in the chart
 - **Statistics** over cells, slices and animals: mean, SD, SEM and share of
   responding cells
-- **Applications compared:** each cell in % of its first response, e.g. to see
+- **Applications compared:** each cell in % of its first, last or largest response, e.g. to see
   whether an antagonist works
 - **All measurements at a glance:** groups, sexes or types compared, with every
   cell, slice or animal as a dot

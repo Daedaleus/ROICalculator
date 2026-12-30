@@ -19,8 +19,9 @@ fn every_change_can_be_undone() {
     state.track();
     state.end_step();
     let original = state.report().unwrap().clone();
-    let changes: [fn(&mut State); 6] = [
-        |state| state.set_response_limit(20.0),
+    let changes: [fn(&mut State); 7] = [
+        |state| state.set_rule(crate::testutil::limit(20.0)),
+        |state| state.set_reference(crate::evaluation::Reference::Last),
         |state| state.include_all(false),
         |state| state.set_application_count(1),
         |state| state.set_rows(ApplicationNumber(1), RowRange::new(90, 120).unwrap()),

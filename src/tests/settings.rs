@@ -9,7 +9,7 @@ fn stored_format() {
         ..Settings::default()
     };
     let text = concat!(
-        r#"{"version":2,"language":{"Fixed":"en"},"response_limit":5.0,"#,
+        r#"{"version":2,"language":{"Fixed":"en"},"response_limit":5.0,"noise_factor":5.5,"#,
         r#""figure":{"axes":true,"scale_bar":false,"#,
         r#""scale":{"minutes":5.0,"percent":20.0}},"appearance":"Dark"}"#
     );
